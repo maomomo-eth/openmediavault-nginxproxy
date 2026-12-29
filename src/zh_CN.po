@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: GPL-3.0-only
+msgid ""
+msgstr ""
+"Project-Id-Version: openmediavault-nginxproxy 8.1.0\n"
+"PO-Revision-Date: 2026-12-29 00:00+0000\n"
+"Last-Translator: openmediavault-nginxproxy contributors\n"
+"Language-Team: zh_CN\n"
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Nginx Reverse Proxy"
+msgstr "Nginx 反向代理"
+
+msgid "Create proxy site"
+msgstr "创建代理站点"
+
+msgid "Edit proxy site"
+msgstr "编辑代理站点"
+
+msgid "On"
+msgstr "启用"
+
+msgid "Local IP"
+msgstr "本机 IP"
+
+msgid "Port"
+msgstr "端口"
+
+msgid "Share OMV ports (all IPv4)"
+msgstr "共享管理端口（所有 IPv4）"
+
+msgid "Domain"
+msgstr "域名"
+
+msgid "Upstream"
+msgstr "上游地址"
+
+msgid "Allow CIDRs"
+msgstr "允许来源网段"
+
+msgid "Deny CIDRs"
+msgstr "拒绝来源网段"
+
+msgid "Proxy enabled"
+msgstr "启用代理"
+
+msgid "Listen IP address"
+msgstr "监听 IP 地址"
+
+msgid "Enter a local IP address. Sharing an OMV port requires a local IPv4 address."
+msgstr "请填写本机 IP 地址。共享 OMV 管理端口时须填写本机 IPv4 地址。"
+
+msgid "Listen port"
+msgstr "监听端口"
+
+msgid "Choose a dedicated port unless you explicitly share an OMV management port."
+msgstr "默认使用独立端口。如需使用 OMV 管理端口，请明确启用共享。"
+
+msgid "Share OMV management ports"
+msgstr "共享 OMV 管理端口"
+
+msgid "Warning! A matching HTTP or HTTPS port, including the redirect port, listens on all IPv4 addresses. OMV remains the default site. Use a different domain and check firewall rules."
+msgstr "警告！主端口或跳转端口与 OMV 管理端口的端口号和协议相同时，该端口将在所有 IPv4 地址上监听。OMV 仍为默认站点。请使用不同的域名并检查防火墙规则。"
+
+msgid "Public port"
+msgstr "公网端口"
+
+msgid "Port seen by clients for HTTPS redirects and X-Forwarded-Port. Set to 0 to use the listen port."
+msgstr "填写客户端访问的端口，用于 HTTPS 跳转目标和 X-Forwarded-Port 请求头。填 0 自动使用监听端口。"
+
+msgid "Site domain"
+msgstr "站点域名"
+
+msgid "Enter an exact domain such as example.org. For multiple ports on the same domain, create one site per port and set its own source rules."
+msgstr "请填写完整域名，如 example.org。同一域名使用多个入口时，每个端口单独创建一条站点记录，分别设置来源规则。"
+
+msgid "Upstream origin"
+msgstr "上游地址"
+
+msgid "Enter an origin without a path, e.g. https://example.org:8443. HTTPS requires a trusted certificate."
+msgstr "填写不含路径的上游地址，如 https://example.org:8443。HTTPS 需要可信证书。"
+
+msgid "Upstream TLS name (SNI)"
+msgstr "上游 TLS 域名（SNI）"
+
+msgid "DNS name for SNI and certificate verification. Required for HTTPS to an IP address. Defaults to the upstream domain for HTTPS. Leave empty for HTTP."
+msgstr "此域名用于 SNI 和证书校验。HTTPS 上游为 IP 地址时必填，为域名时默认使用上游域名。HTTP 上游请留空。"
+
+msgid "HTTPS certificate"
+msgstr "HTTPS 证书"
+
+msgid "HTTP only"
+msgstr "仅 HTTP"
+
+msgid "Redirect HTTP to HTTPS"
+msgstr "将 HTTP 重定向到 HTTPS"
+
+msgid "HTTP redirect port"
+msgstr "HTTP 重定向端口"
+
+msgid "Enable WebSocket"
+msgstr "启用 WebSocket"
+
+msgid "Buffer upstream responses"
+msgstr "缓冲上游响应"
+
+msgid "Disable to stream responses to clients as they arrive."
+msgstr "关闭后，收到的响应内容会即时转发给客户端。"
+
+msgid "Buffer client requests"
+msgstr "缓冲客户端请求"
+
+msgid "Disable to stream uploads directly to the upstream."
+msgstr "关闭后，上传内容会边接收边转发给上游。"
+
+msgid "Maximum upload (MiB)"
+msgstr "上传上限（MiB）"
+
+msgid "Set to 0 for unlimited upload size."
+msgstr "填 0 表示不限制上传大小。"
+
+msgid "Idle timeout (seconds)"
+msgstr "空闲超时（秒）"
+
+msgid "Allowed source networks"
+msgstr "允许的来源网段"
+
+msgid "Separate CIDRs with commas or new lines. An empty list allows all clients except denied sources."
+msgstr "使用英文逗号或换行分隔 CIDR。留空允许所有未被拒绝的客户端。"
+
+msgid "Denied source networks"
+msgstr "拒绝的来源网段"
+
+msgid "Separate CIDRs with commas or new lines. Denied networks take priority over allowed networks for both proxy requests and redirects."
+msgstr "使用英文逗号或换行分隔 CIDR。拒绝规则优先于允许规则，同时适用于代理请求和跳转。"

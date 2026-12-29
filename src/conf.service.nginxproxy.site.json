@@ -1,0 +1,99 @@
+{
+  "type": "config",
+  "id": "conf.service.nginxproxy.site",
+  "title": "Nginx proxy site",
+  "description": "SPDX-License-Identifier: GPL-3.0-only",
+  "queryinfo": {
+    "xpath": ".//services/nginxproxysite",
+    "iterable": true,
+    "idproperty": "uuid"
+  },
+  "properties": {
+    "uuid": {
+      "type": "string",
+      "format": "uuidv4"
+    },
+    "enable": {
+      "type": "boolean",
+      "default": false
+    },
+    "address": {
+      "type": "string",
+      "default": ""
+    },
+    "port": {
+      "type": "integer",
+      "default": 8080,
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "domain": {
+      "type": "string",
+      "default": ""
+    },
+    "upstream": {
+      "type": "string",
+      "default": ""
+    },
+    "sslcertificateref": {
+      "type": "string",
+      "default": ""
+    },
+    "redirect": {
+      "type": "boolean",
+      "default": false
+    },
+    "redirectport": {
+      "type": "integer",
+      "default": 8081,
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "websocket": {
+      "type": "boolean",
+      "default": false
+    },
+    "upload": {
+      "type": "integer",
+      "default": 64,
+      "minimum": 0,
+      "maximum": 65536
+    },
+    "timeout": {
+      "type": "integer",
+      "default": 60,
+      "minimum": 1,
+      "maximum": 3600
+    },
+    "sources": {
+      "type": "string",
+      "default": ""
+    },
+    "sharedadmin": {
+      "type": "boolean",
+      "default": false
+    },
+    "publicport": {
+      "type": "integer",
+      "default": 0,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    "upstreamsni": {
+      "type": "string",
+      "default": ""
+    },
+    "denysources": {
+      "type": "string",
+      "default": ""
+    },
+    "buffering": {
+      "type": "boolean",
+      "default": true
+    },
+    "requestbuffering": {
+      "type": "boolean",
+      "default": true
+    }
+  }
+}

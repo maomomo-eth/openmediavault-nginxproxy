@@ -1,0 +1,8 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+set -eu
+if [ "$1" = remove ]; then
+    umask 077
+    # 删除失败（含尚未恢复的导入事务）时保留部署入口，便于安全重试。
+    /usr/bin/python3 -I /usr/share/openmediavault/nginxproxy/deploy.py remove
+fi

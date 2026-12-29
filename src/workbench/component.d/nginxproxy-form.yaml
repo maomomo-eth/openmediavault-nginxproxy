@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: GPL-3.0-only
+version: "1.0"
+type: component
+data:
+  name: NginxProxySiteForm
+  type: formPage
+  config:
+    request:
+      service: NginxProxy
+      get:
+        method: get
+        params:
+          uuid: "{{ _routeParams.uuid }}"
+      post:
+        method: set
+    fields:
+      - type: confObjUuid
+      - type: checkbox
+        name: enable
+        label: _("Proxy enabled")
+        value: false
+      - type: textInput
+        name: address
+        label: _("Listen IP address")
+        value: ""
+        hint: _("Enter a local IP address. Sharing an OMV port requires a local IPv4 address.")
+        validators: {required: true}
+      - type: numberInput
+        name: port
+        label: _("Listen port")
+        value: 8080
+        hint: _("Choose a dedicated port unless you explicitly share an OMV management port.")
+        validators: {required: true, min: 1, max: 65535}
+      - type: checkbox
+        name: sharedadmin
+        label: _("Share OMV management ports")
+        value: false
+        hint: _("Warning! A matching HTTP or HTTPS port, including the redirect port, listens on all IPv4 addresses. OMV remains the default site. Use a different domain and check firewall rules.")
+      - type: numberInput
+        name: publicport
+        label: _("Public port")
+        value: 0
+        hint: _("Port seen by clients for HTTPS redirects and X-Forwarded-Port. Set to 0 to use the listen port.")
+        validators: {required: true, min: 0, max: 65535}
+      - type: textInput
+        name: domain
+        label: _("Site domain")
+        value: ""
+        hint: _("Enter an exact domain such as example.org. For multiple ports on the same domain, create one site per port and set its own source rules.")
+        validators: {required: true}
+      - type: textInput
+        name: upstream
+        label: _("Upstream origin")
+        value: ""
+        hint: _("Enter an origin without a path, e.g. https://example.org:8443. HTTPS requires a trusted certificate.")
+        validators: {required: true}
+      - type: textInput
+        name: upstreamsni
+        label: _("Upstream TLS name (SNI)")
+        value: ""
+        hint: _("DNS name for SNI and certificate verification. Required for HTTPS to an IP address. Defaults to the upstream domain for HTTPS. Leave empty for HTTP.")
+      - type: sslCertSelect
+        name: sslcertificateref
+        label: _("HTTPS certificate")
+        value: ""
+        hasEmptyOption: true
+        emptyOptionText: _("HTTP only")
+      - type: checkbox
+        name: redirect
+        label: _("Redirect HTTP to HTTPS")
+        value: false
+      - type: numberInput
+        name: redirectport
+        label: _("HTTP redirect port")
+        value: 8081
+        validators: {required: true, min: 1, max: 65535}
+      - type: checkbox
+        name: websocket
+        label: _("Enable WebSocket")
+        value: false
+      - type: checkbox
+        name: buffering
+        label: _("Buffer upstream responses")
+        value: true
+        hint: _("Disable to stream responses to clients as they arrive.")
+      - type: checkbox
+        name: requestbuffering
+        label: _("Buffer client requests")
+        value: true
+        hint: _("Disable to stream uploads directly to the upstream.")
+      - type: numberInput
+        name: upload
+        label: _("Maximum upload (MiB)")
+        value: 64
+        hint: _("Set to 0 for unlimited upload size.")
+        validators: {required: true, min: 0, max: 65536}
+      - type: numberInput
+        name: timeout
+        label: _("Idle timeout (seconds)")
+        value: 60
+        validators: {required: true, min: 1, max: 3600}
+      - type: textarea
+        name: sources
+        label: _("Allowed source networks")
+        value: ""
+        hint: _("Separate CIDRs with commas or new lines. An empty list allows all clients except denied sources.")
+      - type: textarea
+        name: denysources
+        label: _("Denied source networks")
+        value: ""
+        hint: _("Separate CIDRs with commas or new lines. Denied networks take priority over allowed networks for both proxy requests and redirects.")
+    buttons:
+      - template: submit
+        execute: {type: url, url: /services/nginxproxy}
+      - template: cancel
+        execute: {type: url, url: /services/nginxproxy}

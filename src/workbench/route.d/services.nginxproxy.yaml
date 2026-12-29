@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+version: "1.0"
+type: route
+data:
+  url: /services/nginxproxy
+  title: _("Nginx Reverse Proxy")
+  component: NginxProxySites
+  editing: false

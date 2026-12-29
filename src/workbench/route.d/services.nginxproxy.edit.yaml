@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+version: "1.0"
+type: route
+data:
+  url: /services/nginxproxy/edit/:uuid
+  title: _("Edit proxy site")
+  component: NginxProxySiteForm
+  editing: true

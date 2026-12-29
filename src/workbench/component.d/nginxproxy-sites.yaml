@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: GPL-3.0-only
+version: "1.0"
+type: component
+data:
+  name: NginxProxySites
+  type: datatablePage
+  config:
+    # 避免沿用六列布局保存的列宽和可见性。
+    stateId: nginxproxy-sites-acl
+    rowId: uuid
+    selectionType: single
+    store:
+      proxy:
+        service: NginxProxy
+        get:
+          method: getList
+    columns:
+      - prop: enable
+        flexGrow: 5
+        name: _("On")
+        sortable: true
+        cellTemplateName: checkIcon
+      - prop: address
+        flexGrow: 8
+        name: _("Local IP")
+        sortable: true
+      - prop: port
+        flexGrow: 5
+        name: _("Port")
+        sortable: true
+      - prop: sharedadmin
+        flexGrow: 14
+        name: _("Share OMV ports (all IPv4)")
+        sortable: true
+        cellTemplateName: checkIcon
+      - prop: domain
+        flexGrow: 8
+        name: _("Domain")
+        sortable: true
+      - prop: upstream
+        flexGrow: 12
+        name: _("Upstream")
+        sortable: true
+      - prop: sources
+        flexGrow: 9
+        name: _("Allow CIDRs")
+        sortable: true
+      - prop: denysources
+        flexGrow: 9
+        name: _("Deny CIDRs")
+        sortable: true
+    actions:
+      - template: create
+        execute:
+          type: url
+          url: /services/nginxproxy/create
+      - template: edit
+        execute:
+          type: url
+          url: "/services/nginxproxy/edit/{{ _selected[0].uuid }}"
+      - template: delete
+        execute:
+          type: request
+          request:
+            service: NginxProxy
+            method: delete
+            params:
+              uuid: "{{ uuid }}"

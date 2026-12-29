@@ -1,0 +1,68 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+set -eu
+if [ "$1" = purge ]; then
+    state=/var/lib/openmediavault-nginxproxy
+    if [ -L "$state" ] || [ -e "$state/import.pending" ] || [ -L "$state/import.pending" ]; then
+        echo 'nginxproxy: unsafe directory or unfinished import, keeping configuration' >&2
+        exit 1
+    fi
+    if [ -x /usr/bin/php8.4 ] && [ -f /usr/share/php/openmediavault/autoloader.inc ] && [ -f /etc/default/openmediavault ]; then
+        /usr/bin/php8.4 -c /etc/openmediavault <<'PHP'
+<?php
+require_once 'openmediavault/autoloader.inc';
+$backend = \OMV\Config\Database::getInstance()->getBackend();
+$xpath = '/config/services/nginxproxysite';
+if ($backend->exists($xpath)) {
+    $backend->delete($xpath);
+    if ($backend->exists($xpath)) {
+        throw new \RuntimeException('Unable to remove nginxproxy site records');
+    }
+}
+PHP
+    else
+        echo 'nginxproxy: OMV unavailable, check for remaining site records' >&2
+    fi
+    if [ -d "$state" ] && [ -x /usr/bin/python3 ]; then
+        /usr/bin/python3 -I - "$state" <<'PY'
+import fcntl
+import os
+from pathlib import Path
+import re
+import socket
+import stat
+import sys
+
+state = Path(sys.argv[1])
+info = state.lstat()
+if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+    sys.exit("nginxproxy: unsafe state directory, keeping files")
+lock = os.open(state / "lock", os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+fcntl.flock(lock, fcntl.LOCK_EX)
+for path in state.iterdir():
+    info = path.lstat()
+    if path.name == "verify.sock" and stat.S_ISSOCK(info.st_mode):
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+            client.settimeout(0.4)
+            try:
+                client.connect(str(path))
+            except ConnectionRefusedError:
+                if os.path.samestat(info, path.lstat()):
+                    path.unlink()
+            except OSError:
+                pass
+    elif stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
+        known = path.name in {"previous", "lock", "active.sha256", "pending.sha256"}
+        temporary = re.fullmatch(r"\.nginxproxy-[0-9a-f]{32}\.tmp", path.name)
+        marker = re.fullmatch(r"verify-[0-9a-f]{32}", path.name) and not info.st_size
+        if known or temporary or marker:
+            path.unlink()
+if any(state.iterdir()):
+    print("nginxproxy: retained import backups or unrecognized files in", state, file=sys.stderr)
+else:
+    state.rmdir()
+PY
+    elif [ -e "$state" ]; then
+        echo "nginxproxy: could not clean $state, please inspect it" >&2
+    fi
+fi

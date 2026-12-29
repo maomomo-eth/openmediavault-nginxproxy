@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+version: "1.0"
+type: navigation-item
+data:
+  path: services.nginxproxy
+  text: _("Nginx Reverse Proxy")
+  icon: "mdi:swap-horizontal"
+  url: /services/nginxproxy
+  permissions:
+    role: [admin]
