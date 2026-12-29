@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+version: "1.0"
+type: route
+data:
+  url: /services/nginxproxy/copy/:sourceuuid
+  title: _("Copy proxy site")
+  component: NginxProxySiteForm
+  editing: true

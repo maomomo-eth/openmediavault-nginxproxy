@@ -8,17 +8,27 @@ data:
     request:
       service: NginxProxy
       get:
-        method: get
+        method: "{{ 'getCopy' if _routeParams.sourceuuid else 'get' }}"
         params:
-          uuid: "{{ _routeParams.uuid }}"
+          uuid: "{{ _routeParams.sourceuuid or _routeParams.uuid }}"
       post:
         method: set
     fields:
       - type: confObjUuid
+      - type: hint
+        text: _("Apply changes in OMV after saving. Leaving both source lists empty allows all clients.")
+      - type: divider
+        title: _("Site and listener")
       - type: checkbox
         name: enable
         label: _("Proxy enabled")
         value: false
+      - type: textInput
+        name: domain
+        label: _("Site domain")
+        value: ""
+        hint: _("Enter an exact domain such as example.org. For multiple ports on the same domain, create one site per port and set its own source rules.")
+        validators: {required: true}
       - type: textInput
         name: address
         label: _("Listen IP address")
@@ -31,127 +41,245 @@ data:
         value: 8080
         hint: _("Choose a dedicated port unless you explicitly share an OMV management port.")
         validators: {required: true, min: 1, max: 65535}
-      - type: checkbox
-        name: sharedadmin
-        label: _("Share OMV management ports")
-        value: false
-        hint: _("Warning! A matching HTTP or HTTPS port, including the redirect port, listens on all IPv4 addresses. OMV remains the default site. Use a different domain and check firewall rules.")
       - type: numberInput
         name: publicport
         label: _("Public port")
         value: 0
-        hint: _("Port seen by clients for HTTPS redirects and X-Forwarded-Port. Set to 0 to use the listen port.")
+        hint: _("Client-facing port for redirects and X-Forwarded-Port. Use 0 for the listen port, or 443 for a 443 to 18443 mapping.")
         validators: {required: true, min: 0, max: 65535}
-      - type: textInput
-        name: domain
-        label: _("Site domain")
-        value: ""
-        hint: _("Enter an exact domain such as example.org. For multiple ports on the same domain, create one site per port and set its own source rules.")
-        validators: {required: true}
+      - type: checkbox
+        name: sharedadmin
+        label: _("Allow sharing OMV management ports")
+        value: false
+        hint: _("Warning! A matching HTTP or HTTPS port, including the redirect port, listens on all IPv4 addresses. OMV remains the default site. Use a different domain and check firewall rules.")
+      - type: divider
+        title: _("Upstream service")
       - type: textInput
         name: upstream
         label: _("Upstream origin")
         value: ""
-        hint: _("Enter an origin without a path, e.g. https://example.org:8443. HTTPS requires a trusted certificate.")
+        hint: _("Use an origin without a path, e.g. https://example.org:8443. HTTPS requires a trusted certificate. After a DNS failure (503), fix DNS and reapply.")
         validators: {required: true}
       - type: textInput
         name: upstreamsni
         label: _("Upstream TLS name (SNI)")
         value: ""
         hint: _("DNS name for SNI and certificate verification. Required for HTTPS to an IP address. Defaults to the upstream domain for HTTPS. Leave empty for HTTP.")
+        validators:
+          requiredIf:
+            operator: regex
+            arg0: {prop: upstream}
+            arg1: '^https://(?:\[[0-9A-Fa-f:]+\]|[0-9]+(?:\.[0-9]+){3})(?::[0-9]+)?$'
+          custom:
+            - constraint:
+                operator: if
+                arg0: {operator: startsWith, arg0: {prop: upstream}, arg1: "http://"}
+                arg1: {operator: empty, arg0: {prop: upstreamsni}}
+              errorData: _("Clear the TLS name for an HTTP upstream.")
+      - type: divider
+        title: _("HTTPS and redirects")
       - type: sslCertSelect
         name: sslcertificateref
-        label: _("HTTPS certificate")
+        label: _("Inbound HTTPS certificate")
         value: ""
         hasEmptyOption: true
-        emptyOptionText: _("HTTP only")
+        emptyOptionText: HTTP
+        hint: _("Leave empty for HTTP. Selecting a certificate enables HTTPS.")
       - type: checkbox
         name: redirect
         label: _("Redirect HTTP to HTTPS")
         value: false
+        hint: _("To switch to HTTP only, turn off redirects and set HSTS to 0.")
+        # 移除证书时保留已开启的选项，允许手动解除冲突。
+        modifiers:
+          - type: disabled
+            constraint:
+              operator: and
+              arg0: {operator: empty, arg0: {prop: sslcertificateref}}
+              arg1: {operator: falsy, arg0: {prop: redirect}}
       - type: numberInput
         name: redirectport
         label: _("HTTP redirect port")
         value: 8081
-        validators: {required: true, min: 1, max: 65535}
+        hint: _("Use a different port from the site listen port.")
+        modifiers:
+          - type: disabled
+            constraint:
+              operator: and
+              arg0: {operator: falsy, arg0: {prop: redirect}}
+              arg1:
+                operator: and
+                arg0: {operator: ge, arg0: {prop: redirectport}, arg1: 1}
+                arg1: {operator: le, arg0: {prop: redirectport}, arg1: 65535}
+        validators:
+          required: true
+          min: 1
+          max: 65535
+          custom:
+            # 证书选择器不展示自定义错误，改在相关输入框说明如何解决。
+            - constraint:
+                operator: if
+                arg0: {operator: truthy, arg0: {prop: redirect}}
+                arg1: {operator: notEmpty, arg0: {prop: sslcertificateref}}
+              errorData: _("Select an inbound certificate or turn off HTTPS redirects.")
+            - constraint:
+                operator: if
+                arg0: {operator: truthy, arg0: {prop: redirect}}
+                arg1: {operator: ne, arg0: {prop: redirectport}, arg1: {prop: port}}
+              errorData: _("The HTTP redirect port must differ from the listen port.")
+      - type: checkbox
+        name: redirect301
+        label: _("Use 301 for HTTPS redirects")
+        value: false
+        hint: _("Defaults to 308 to preserve the request method.")
+        modifiers:
+          - type: enabled
+            constraint: {operator: truthy, arg0: {prop: redirect}}
+      - type: numberInput
+        name: hsts
+        label: _("HSTS max-age (seconds)")
+        value: 0
+        hint: _("HTTPS only, across all ports for this hostname. 0 preserves upstream headers and does not clear cached HSTS.")
+        modifiers:
+          - type: disabled
+            constraint:
+              operator: and
+              arg0: {operator: empty, arg0: {prop: sslcertificateref}}
+              arg1: {operator: eq, arg0: {prop: hsts}, arg1: 0}
+        validators:
+          required: true
+          min: 0
+          max: 31536000
+          custom:
+            - constraint:
+                operator: if
+                arg0: {operator: gt, arg0: {prop: hsts}, arg1: 0}
+                arg1: {operator: notEmpty, arg0: {prop: sslcertificateref}}
+              errorData: _("Select an inbound certificate or set HSTS to 0.")
+      - type: divider
+        title: _("Source access control")
+      - type: hint
+        text: _("Up to 64 IPv4 or IPv6 CIDRs per list. Separate entries with commas or new lines. Use network addresses with host bits set to zero.")
+      - type: textarea
+        name: sources
+        label: _("Allowed source networks")
+        value: ""
+        rows: 3
+        hint: '_("Network: 192.0.2.0/24. Single host: 192.0.2.10/32. Leave empty to allow everyone except denied sources.")'
+      - type: textarea
+        name: denysources
+        label: _("Denied source networks")
+        value: ""
+        rows: 3
+        hint: _("Deny rules take priority for both proxy requests and redirects.")
+      - type: divider
+        title: _("Advanced proxy settings")
+      - type: checkbox
+        name: showAdvanced
+        label: _("Show advanced settings")
+        hint: _("WebSocket, buffering, upload limits, timeouts, logging and unknown hosts. Collapsing preserves the values.")
+        value: "{{ _editing }}"
+        submitValue: false
+        # 禁止收起仍有数值错误的高级设置，避免保存时无法定位。
+        modifiers:
+          - type: enabled
+            constraint:
+              operator: and
+              arg0:
+                operator: and
+                arg0: {operator: regex, arg0: {prop: upload}, arg1: '^[0-9]+$'}
+                arg1: {operator: le, arg0: {prop: upload}, arg1: 65536}
+              arg1:
+                operator: and
+                arg0:
+                  operator: and
+                  arg0: {operator: ge, arg0: {prop: timeout}, arg1: 1}
+                  arg1: {operator: le, arg0: {prop: timeout}, arg1: 3600}
+                arg1:
+                  operator: and
+                  arg0:
+                    operator: and
+                    arg0: {operator: regex, arg0: {prop: connecttimeout}, arg1: '^[0-9]+$'}
+                    arg1: {operator: le, arg0: {prop: connecttimeout}, arg1: 3600}
+                  arg1:
+                    operator: and
+                    arg0: {operator: regex, arg0: {prop: sendtimeout}, arg1: '^[0-9]+$'}
+                    arg1: {operator: le, arg0: {prop: sendtimeout}, arg1: 3600}
       - type: checkbox
         name: websocket
         label: _("Enable WebSocket")
         value: false
+        modifiers:
+          - &advanced
+            type: visible
+            constraint: {operator: truthy, arg0: {prop: showAdvanced}}
+      - type: checkbox
+        name: omitconnection
+        label: _("Omit Connection on ordinary requests")
+        value: false
+        hint: _("With WebSocket enabled, omit the upstream Connection header when Upgrade is empty.")
+        modifiers:
+          - *advanced
+          - type: enabled
+            constraint: {operator: truthy, arg0: {prop: websocket}}
       - type: checkbox
         name: buffering
         label: _("Buffer upstream responses")
         value: true
         hint: _("Disable to stream responses to clients as they arrive.")
+        modifiers: [*advanced]
       - type: checkbox
         name: requestbuffering
         label: _("Buffer client requests")
         value: true
         hint: _("Disable to stream uploads directly to the upstream.")
+        modifiers: [*advanced]
       - type: numberInput
         name: upload
         label: _("Maximum upload (MiB)")
         value: 64
         hint: _("Set to 0 for unlimited upload size.")
         validators: {required: true, min: 0, max: 65536}
+        modifiers: [*advanced]
       - type: numberInput
         name: timeout
         label: _("Idle timeout (seconds)")
         value: 60
         validators: {required: true, min: 1, max: 3600}
-      - type: textarea
-        name: sources
-        label: _("Allowed source networks")
-        value: ""
-        hint: _("Separate CIDRs with commas or new lines. An empty list allows all clients except denied sources.")
-      - type: textarea
-        name: denysources
-        label: _("Denied source networks")
-        value: ""
-        hint: _("Separate CIDRs with commas or new lines. Denied networks take priority over allowed networks for both proxy requests and redirects.")
-      - type: checkbox
-        name: redirect301
-        label: _("Use 301 for HTTPS redirects")
-        value: false
-        hint: _("Defaults to 308 to preserve the request method.")
-      - type: numberInput
-        name: hsts
-        label: _("HSTS max-age (seconds)")
-        value: 0
-        hint: _("HTTPS only. 0 leaves headers unchanged. A positive value enforces HTTPS for this hostname across ports.")
-        validators: {required: true, min: 0, max: 31536000}
-      - type: checkbox
-        name: noaccesslog
-        label: _("Disable access logging")
-        value: false
-        hint: _("Applies to this site and its redirect. Error logging is unaffected.")
+        hint: _("Applies to upstream reads and writes, and by default to client uploads.")
+        modifiers: [*advanced]
       - type: numberInput
         name: connecttimeout
         label: _("Upstream connection timeout (seconds)")
         value: 15
         hint: _("0 inherits the Nginx setting.")
         validators: {required: true, min: 0, max: 3600}
+        modifiers: [*advanced]
       - type: numberInput
         name: sendtimeout
         label: _("Client response send timeout (seconds)")
         value: 0
         hint: _("0 inherits the Nginx setting.")
         validators: {required: true, min: 0, max: 3600}
+        modifiers: [*advanced]
       - type: checkbox
         name: inheritbody
         label: _("Inherit client body timeout")
         value: false
         hint: _("Use the Nginx setting instead of the site idle timeout for uploads.")
+        modifiers: [*advanced]
       - type: checkbox
-        name: omitconnection
-        label: _("Omit Connection on ordinary requests")
+        name: noaccesslog
+        label: _("Disable access logging")
         value: false
-        hint: _("With WebSocket enabled, omit the upstream Connection header when Upgrade is empty.")
+        hint: _("Applies to this site and its redirect. Error logging is unaffected.")
+        modifiers: [*advanced]
       - type: checkbox
         name: dropunknown
         label: _("Close unknown hosts without a response (444)")
         value: false
         hint: _("Affects the entire dedicated port if any site enables it. Unknown TLS names still fail the handshake. Shared OMV ports are unaffected.")
+        modifiers: [*advanced]
     buttons:
       - template: submit
         execute: {type: url, url: /services/nginxproxy}

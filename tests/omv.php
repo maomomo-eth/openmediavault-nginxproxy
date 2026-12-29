@@ -47,7 +47,7 @@ $rpc->initialize();
 $module = new \Engined\Module\NginxProxy();
 $module->bindListeners(\OMV\Engine\Notify\Dispatcher::getInstance());
 $admin = ['role' => OMV_ROLE_ADMINISTRATOR];
-foreach (['get', 'set', 'delete', 'getList'] as $method) {
+foreach (['get', 'getCopy', 'set', 'setEnabled', 'delete', 'getList', 'getOverview'] as $method) {
     assert($rpc->hasMethod($method));
     try {
         $rpc->$method([], ['role' => OMV_ROLE_USER]);
@@ -102,6 +102,76 @@ $id = ['uuid' => $saved['uuid']];
 assert($rpc->get($id, $admin) == $saved);
 $list = $rpc->getList(['start' => 0, 'limit' => 10], $admin);
 assert($list['total'] === 1);
+$query = ['start' => 0, 'limit' => 10, 'search' => $saved['uuid']];
+$copy = $rpc->getCopy($id, $admin);
+assert($copy === ['uuid' => $sentinel, 'enable' => false] + $saved);
+assert(count($db->getAssoc(Policy::MODEL)) === 1);
+$new = $rpc->set($copy, $admin);
+assert($new['uuid'] !== $saved['uuid'] && !$new['enable']);
+try {
+    $rpc->setEnabled(['uuid' => $new['uuid'], 'enable' => true], $admin);
+    throw new LogicException('Expected listener conflict');
+} catch (InvalidArgumentException $e) {
+    assert(str_contains($e->getMessage(), '端口 8888'));
+}
+$rpc->delete(['uuid' => $new['uuid']], $admin);
+foreach ([['enable' => 1], ['enable' => true, 'port' => 80]] as $bad) {
+    try {
+        $rpc->setEnabled($id + $bad, $admin);
+        throw new LogicException('Expected invalid toggle');
+    } catch (InvalidArgumentException $e) {
+    }
+}
+touch("$dir/import.pending");
+try {
+    $rpc->setEnabled($id + ['enable' => false], $admin);
+    throw new LogicException('Expected import lock');
+} catch (RuntimeException $e) {
+    assert(str_contains($e->getMessage(), '未完成的导入'));
+} finally {
+    unlink("$dir/import.pending");
+}
+assert($rpc->get($id, $admin) == $saved);
+$shared = $rpc->set(['sharedadmin' => true, 'redirect' => true, 'redirectport' => 80] + $edited, $admin);
+file_put_contents("$dir/dirty.json", '[]');
+assert($rpc->setEnabled($id + ['enable' => false], $admin) == ['enable' => false] + $shared);
+assert($module->isDirty());
+assert($rpc->setEnabled($id + ['enable' => true], $admin) == $shared);
+$overview = $rpc->getOverview($query, $admin);
+assert($overview['total'] === 1);
+$row = $overview['data'][0];
+assert($row['protocol'] === 'HTTPS' && !$row['sharemain'] && $row['shareredirect'] && !$row['dnsfailed']);
+$config = "  # upstream-dns-failed {$new['uuid']}\n  # upstream-dns-failed {$saved['uuid']}\n";
+file_put_contents("$dir/site.conf", $config);
+file_put_contents("$dir/active.sha256", hash('sha256', $config));
+assert($rpc->getOverview($query, $admin)['data'][0]['dnsfailed']);
+touch("$dir/pending.sha256");
+assert(!$rpc->getOverview($query, $admin)['data'][0]['dnsfailed']);
+unlink("$dir/pending.sha256");
+file_put_contents("$dir/site.conf", $config . "# changed\n");
+assert(!$rpc->getOverview($query, $admin)['data'][0]['dnsfailed']);
+assert($rpc->getList($query, $admin)['data'][0] == $shared);
+foreach ([
+    [['sslcertificateref' => ''], 'HSTS'],
+    [['sslcertificateref' => '', 'hsts' => 0], '关闭 HTTPS 跳转'],
+    [['redirectport' => 8888], '不能与监听端口相同'],
+    [['upstreamsni' => ''], '上游 TLS 域名'],
+    [['upstream' => 'http://example.org'], 'HTTP 上游'],
+    [['sources' => '192.0.2.0/24,192.0.2.10/24'], '允许来源网段第 2 项'],
+    [['denysources' => '192.0.2.1/32,192.0.2.999/32'], '拒绝来源网段第 2 项'],
+    [['denysources' => str_repeat('::/0,', 65)], '拒绝来源网段 最多 64 项']
+] as [$change, $expected]) {
+    try {
+        $rpc->set($change + $shared, $admin);
+        throw new LogicException("Expected rejection: $expected");
+    } catch (InvalidArgumentException $e) {
+        assert(str_contains($e->getMessage(), $expected), $e->getMessage());
+    }
+}
+$http = $rpc->set(['sslcertificateref' => '', 'hsts' => 0, 'redirect' => false] + $shared, $admin);
+assert($http['redirectport'] === 80 && $http['redirect301'] && $http['omitconnection']);
+assert($rpc->getOverview($query, $admin)['data'][0]['protocol'] === 'HTTP');
+$rpc->set($saved, $admin);
 ob_start();
 require "$root/nginxproxy/plan.php";
 $plan = json_decode(ob_get_clean(), true, 16, JSON_THROW_ON_ERROR);

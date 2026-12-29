@@ -7,9 +7,9 @@ import subprocess
 import tempfile
 
 PACKAGE = "openmediavault-nginxproxy"
-VERSION = "8.1.1"
+VERSION = "8.1.2"
 # 每次发布更新此时间。Salt 的 roots 文件服务根据 mtime 判断是否复用状态文件。
-RELEASE_EPOCH = 1798558800
+RELEASE_EPOCH = 1798566000
 OMV = "usr/share/openmediavault"
 DOC = f"usr/share/doc/{PACKAGE}"
 FILES = {
@@ -38,7 +38,7 @@ FILES = {
 for item in (
     "component.d/nginxproxy-form.yaml", "component.d/nginxproxy-sites.yaml",
     "navigation.d/services.nginxproxy.yaml", "route.d/services.nginxproxy.yaml",
-    "route.d/services.nginxproxy.create.yaml", "route.d/services.nginxproxy.edit.yaml",
+    "route.d/services.nginxproxy.create.yaml", "route.d/services.nginxproxy.edit.yaml", "route.d/services.nginxproxy.copy.yaml",
 ):
     FILES["src/workbench/" + item] = f"{OMV}/workbench/{item}"
 ARTIFACT = Path("dist") / f"{PACKAGE}_{VERSION}_all.deb"

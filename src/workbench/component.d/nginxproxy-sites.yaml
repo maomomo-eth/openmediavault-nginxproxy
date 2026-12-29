@@ -5,50 +5,92 @@ data:
   name: NginxProxySites
   type: datatablePage
   config:
-    # 避免沿用六列布局保存的列宽和可见性。
-    stateId: nginxproxy-sites-acl
+    stateId: nginxproxy-sites-overview
     rowId: uuid
+    rowEnumFmt: "{{ domain }}:{{ port }}"
     selectionType: single
+    hasSearchField: true
+    remoteSearching: true
+    hints:
+      - type: info
+        text: _("Configured values are shown. Apply changes in OMV to activate them. Shared management ports listen on all IPv4 addresses. Deny rules take priority.")
     store:
       proxy:
         service: NginxProxy
         get:
-          method: getList
+          method: getOverview
     columns:
       - prop: enable
-        flexGrow: 5
+        flexGrow: 9
         name: _("On")
         sortable: true
         cellTemplateName: checkIcon
-      - prop: address
-        flexGrow: 8
-        name: _("Local IP")
-        sortable: true
-      - prop: port
-        flexGrow: 5
-        name: _("Port")
-        sortable: true
-      - prop: sharedadmin
-        flexGrow: 14
-        name: _("Share OMV ports (all IPv4)")
-        sortable: true
-        cellTemplateName: checkIcon
       - prop: domain
-        flexGrow: 8
+        flexGrow: 16
         name: _("Domain")
         sortable: true
+        cellTemplateName: template
+        cellTemplateConfig: >-
+          <span class="omv-display-block omv-text-truncate" title="{{ domain }}">{{ domain }}</span>
+      - prop: port
+        flexGrow: 19
+        name: _("Listener")
+        sortable: true
+        cellTemplateName: template
+        cellTemplateConfig: >-
+          {% set addr = '[' + address + ']' if ':' in address else address %}
+          <span class="omv-display-flex" title="{{ addr }}:{{ port }}"><span class="omv-text-truncate">{{ addr }}</span><span class="omv-flex-none">:{{ port }}</span></span>
+      - prop: protocol
+        flexGrow: 10
+        name: _("Protocol")
+        sortable: false
+        cellTemplateName: template
+        cellTemplateConfig: >-
+          {{ protocol }}{% if redirect %}<br>↗ {{ redirectport }}{% endif %}
       - prop: upstream
-        flexGrow: 12
+        flexGrow: 22
         name: _("Upstream")
         sortable: true
+        cellTemplateName: template
+        cellTemplateConfig: >-
+          {% if dnsfailed %}<strong>{{ 'DNS 503 (last deployment)' | translate }}</strong>{% endif %}
+          <span class="omv-display-block omv-text-truncate" title="{{ upstream }}">{{ upstream }}</span>
+      - prop: sharedadmin
+        flexGrow: 12
+        name: _("Sharing")
+        sortable: true
+        cellTemplateName: template
+        cellTemplateConfig: >-
+          {% if not sharedadmin %}—{% elif sharemain and shareredirect %}{{ 'Both ports' | translate }}
+          {% elif sharemain %}{{ 'Main port' | translate }} {{ port }}
+          {% elif shareredirect %}{{ 'Redirect' | translate }} {{ redirectport }}
+          {% else %}{{ 'No match' | translate }}{% endif %}
       - prop: sources
-        flexGrow: 9
-        name: _("Allow CIDRs")
-        sortable: true
-      - prop: denysources
-        flexGrow: 9
-        name: _("Deny CIDRs")
-        sortable: true
+        flexGrow: 12
+        name: _("Sources")
+        sortable: false
+        cellTemplateName: template
+        cellTemplateConfig: >-
+          {% if sources %}{{ 'Allow' | translate }} {{ sources | split(',') | length }}{% if denysources %}<br>{{ 'Deny' | translate }} {{ denysources | split(',') | length }}{% endif %}
+          {% elif denysources %}{{ 'Deny only' | translate }} {{ denysources | split(',') | length }}
+          {% else %}{{ 'Allow all' | translate }}{% endif %}
+      - prop: redirectport
+        flexGrow: 12
+        name: _("HTTP redirect port")
+        hidden: true
+        cellTemplateName: template
+        cellTemplateConfig: "{% if redirect %}{{ redirectport }}{% else %}—{% endif %}"
+      - prop: publicport
+        flexGrow: 12
+        name: _("Public port")
+        hidden: true
+        cellTemplateName: template
+        cellTemplateConfig: "{{ publicport or port }}"
+      - prop: uuid
+        name: UUID
+        flexGrow: 24
+        hidden: true
+        cellTemplateName: copyToClipboard
     actions:
       - template: create
         execute:
@@ -58,6 +100,47 @@ data:
         execute:
           type: url
           url: "/services/nginxproxy/edit/{{ _selected[0].uuid }}"
+      - type: iconButton
+        icon: "mdi:content-copy"
+        tooltip: _("Copy to a new disabled site")
+        enabledConstraints: {minSelected: 1, maxSelected: 1}
+        execute:
+          type: url
+          url: "/services/nginxproxy/copy/{{ _selected[0].uuid }}"
+      - type: iconButton
+        icon: "mdi:play"
+        tooltip: _("Enable site")
+        enabledConstraints:
+          minSelected: 1
+          maxSelected: 1
+          constraint:
+            - {operator: falsy, arg0: {prop: enable}}
+        confirmationDialogConfig:
+          template: confirmation
+          message: _("Enable this site? Check the source rules and shared ports before applying changes.")
+        execute:
+          type: request
+          request:
+            service: NginxProxy
+            method: setEnabled
+            params: {uuid: "{{ uuid }}", enable: true}
+      - type: iconButton
+        icon: "mdi:stop"
+        tooltip: _("Disable site")
+        enabledConstraints:
+          minSelected: 1
+          maxSelected: 1
+          constraint:
+            - {operator: truthy, arg0: {prop: enable}}
+        confirmationDialogConfig:
+          template: confirmation
+          message: _("Disable this site and its redirect after applying changes?")
+        execute:
+          type: request
+          request:
+            service: NginxProxy
+            method: setEnabled
+            params: {uuid: "{{ uuid }}", enable: false}
       - template: delete
         execute:
           type: request

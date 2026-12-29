@@ -1,6 +1,6 @@
 # openmediavault-nginxproxy
 
-这是面向 OMV 8、Debian 13 和 PHP 8.4 的 Nginx 反向代理插件。版本为 8.1.1。站点管理集成在 OMV Workbench，复用系统 Nginx 和已有的 OMV 证书。没有独立守护进程或遥测。已有反代可先用[命令行导入向导](docs/IMPORT.md)预览。
+这是面向 OMV 8、Debian 13 和 PHP 8.4 的 Nginx 反向代理插件。版本为 8.1.2。站点管理集成在 OMV Workbench，复用系统 Nginx 和已有的 OMV 证书。没有独立守护进程或遥测。已有反代可先用[命令行导入向导](docs/IMPORT.md)预览。
 
 ## 选择接入方式
 
@@ -20,8 +20,8 @@
 make test
 make lint
 make check
-dpkg-deb -I dist/openmediavault-nginxproxy_8.1.1_all.deb
-dpkg-deb -c dist/openmediavault-nginxproxy_8.1.1_all.deb
+dpkg-deb -I dist/openmediavault-nginxproxy_8.1.2_all.deb
+dpkg-deb -c dist/openmediavault-nginxproxy_8.1.2_all.deb
 ```
 
 可用 `PHP`、`NGINX_BIN` 和 `PYTHON` 指定工具。每次构建从空目录按 `scripts/build.py` 的清单组装。检查会解包并比对文件、权限、控制信息和许可。若另备上游测试副本，可执行 `make omv`，准备方式见[验证与许可记录](docs/AUDIT.md)。
@@ -34,7 +34,7 @@ dpkg-deb -c dist/openmediavault-nginxproxy_8.1.1_all.deb
 
 ```sh
 sudo nginx -t
-sudo apt install ./dist/openmediavault-nginxproxy_8.1.1_all.deb
+sudo apt install ./dist/openmediavault-nginxproxy_8.1.2_all.deb
 ```
 
 使用发布附件时，安装前运行 `(cd dist && sha256sum -c SHA256SUMS)`。升级前备份 OMV 模型、代理配置和插件状态目录，核对没有其他待应用变更。升级后确认旧站点和来源限制，再执行 `sudo omv-salt deploy run nginxproxy`，核对实际代理响应。旧版已生成的文件只会在部署时更新。回退请使用升级前快照。
@@ -46,7 +46,7 @@ sudo apt install ./dist/openmediavault-nginxproxy_8.1.1_all.deb
 3. 选择 OMV 原生证书即开启入站 HTTPS，留空使用 HTTP。需要跳转时再指定不同的 HTTP 端口。跳转保留路径和参数。对外端口为 0 时使用站点监听端口。
 4. 视需要启用 WebSocket，设置上传上限和空闲超时。可分别控制请求和响应缓冲。上传上限为 1 至 65536 MiB，0 表示不设上限。客户端上传及代理读写空闲超时为 1 至 3600 秒。上游连接超时默认为 15 秒。
 5. 填写来源网络，最多 64 个 IPv4 或 IPv6 CIDR，以英文逗号或换行分隔，网络地址主机位必须为零。先匹配拒绝来源，再匹配允许来源。**两者均留空时允许所有客户端**。先确认防火墙和来源策略，再勾选启用，保存并应用更改。
-6. 编辑可改变启用状态，删除需确认。操作后均需在 OMV 应用更改。用允许和拒绝的来源分别验收，检查管理界面和原站点。
+6. 选中单个站点可编辑、复制、启用、停用或删除。启停和删除需确认。复制会打开一份默认停用的草稿，请先调整域名或端口，保存才会新增记录。操作后均需在 OMV 应用更改。用允许和拒绝的来源分别验收，检查管理界面和原站点。
 
 下表仅用文档地址说明同域名不同端口的策略，不能直接照搬为真实监听地址。
 
@@ -54,6 +54,14 @@ sudo apt install ./dist/openmediavault-nginxproxy_8.1.1_all.deb
 | --- | --- | --- | --- |
 | example.org | 192.0.2.10:8080 | <http://192.0.2.20:9000> | 192.0.2.0/24 |
 | example.org | [2001:db8::10]:8082 | <https://example.org:9443> | 2001:db8::/32 |
+
+## 8.1.2 站点管理
+
+- 表单按站点与监听、上游服务、HTTPS 与跳转、来源访问控制和高级设置分组。新建时高级设置默认收起，编辑和复制时默认展开。收起保留原值。切回仅 HTTP 时，请先关闭跳转并将 HSTS 设为 0。改用 HTTP 上游时请清空上游 TLS 域名。
+- 列表显示已保存的配置。协议旁的 ↗ 表示已配置 HTTP 跳转。通过列选择器可查看跳转端口、对外端口和 UUID。可用域名、端口或日志中的 UUID 搜索站点。
+- “允许共享”显示与当前 OMV 管理端口及协议匹配的入口，未匹配表示允许共享但没有匹配的端口。共享入口监听所有 IPv4 地址。停用或尚未应用的配置不代表当前监听状态。
+- “来源策略”按栏统计网段数量。两栏均空表示全部允许，仅有拒绝网段时允许其余来源。拒绝规则优先，完整网段请在编辑页查看。
+- “上次部署 DNS 503”表示最近一次可核验的部署配置包含该站点的解析失败标记。修复 DNS 后重新应用。没有标记也需要单独检查实际访问情况。
 
 ## 8.1.1 升级与兼容选项
 
@@ -93,7 +101,7 @@ sudo apt remove openmediavault-nginxproxy
 sudo nginx -t
 ```
 
-确认不再需要记录时才执行 `sudo apt purge openmediavault-nginxproxy`。清除操作会删除常规插件状态和 OMV 中的插件站点节点，保留导入备份和无法确认归属的文件。备份在 `/var/lib/openmediavault-nginxproxy/imports/`，可能包含原始反代配置，请按敏感资料保管。请在 OMV 仍可用时清除，避免遗留证书引用。降级前先停用并备份，通过快照或已验证的旧包回退。不支持直接将新模型交给旧版使用。列表新增共享和拒绝来源列，升级后需要重新设置自定义列宽。
+确认不再需要记录时才执行 `sudo apt purge openmediavault-nginxproxy`。清除操作会删除常规插件状态和 OMV 中的插件站点节点，保留导入备份和无法确认归属的文件。备份在 `/var/lib/openmediavault-nginxproxy/imports/`，可能包含原始反代配置，请按敏感资料保管。请在 OMV 仍可用时清除，避免遗留证书引用。降级前先停用并备份，通过快照或已验证的旧包回退。不支持直接将新模型交给旧版使用。新版列表合并监听地址和来源策略，升级后需要重新设置自定义列宽。
 
 ## 许可
 

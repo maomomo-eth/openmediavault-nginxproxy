@@ -38,6 +38,10 @@ class WorkbenchTests(unittest.TestCase):
     def test_form(self):
         path = WORKBENCH / "component.d/nginxproxy-form.yaml"
         fields = yaml.safe_load(path.read_text(encoding="utf-8"))["data"]["config"]["fields"]
+        groups = [f["title"] for f in fields if f["type"] == "divider"]
+        self.assertEqual(len(groups), 5)
+        self.assertEqual([f.get("name") for f in fields if not f.get("submitValue", True)], ["showAdvanced"])
+        fields = [f for f in fields if f["type"] not in ("divider", "hint") and f.get("submitValue", True)]
         controls = {f.get("name", "uuid"): f for f in fields}
         self.assertCountEqual([f.get("name", "uuid") for f in fields], MODEL.keys())
         for name, control in controls.items():
@@ -53,32 +57,75 @@ class WorkbenchTests(unittest.TestCase):
                 self.assertEqual(control["validators"]["max"], prop["maximum"])
         self.assertIn("all IPv4 addresses", controls["sharedadmin"]["hint"])
         self.assertIn("one site per port", controls["domain"]["hint"])
+        self.assertEqual(list(controls)[9:14], ["sslcertificateref", "redirect", "redirectport", "redirect301", "hsts"])
+        for name in ("redirect", "hsts"):
+            constraint = controls[name]["modifiers"][0]["constraint"]
+            self.assertEqual(constraint["operator"], "and")
+            self.assertEqual(constraint["arg0"], {"operator": "empty", "arg0": {"prop": "sslcertificateref"}})
+            self.assertEqual(constraint["arg1"]["arg0"]["prop"], name)
+        for name in list(controls)[16:]:
+            modifier = controls[name]["modifiers"][0]
+            self.assertEqual(modifier["type"], "visible")
+            self.assertEqual(modifier["constraint"]["arg0"]["prop"], "showAdvanced")
+        pattern = controls["upstreamsni"]["validators"]["requiredIf"]["arg1"]
+        for url in ("https://192.0.2.1", "https://[2001:db8::1]:9443"):
+            self.assertRegex(url, pattern)
+        for url in ("http://192.0.2.1", "https://example.org", "https://1.example.org:443"):
+            self.assertNotRegex(url, pattern)
 
     def test_list_scope_and_acl(self):
         path = WORKBENCH / "component.d/nginxproxy-sites.yaml"
         config = yaml.safe_load(path.read_text(encoding="utf-8"))["data"]["config"]
-        columns = config["columns"]
+        self.assertTrue(config["remoteSearching"])
+        self.assertEqual(config["store"]["proxy"]["get"]["method"], "getOverview")
+        columns = [col for col in config["columns"] if not col.get("hidden")]
+        self.assertEqual([c["prop"] for c in config["columns"] if c.get("hidden")],
+                         ["redirectport", "publicport", "uuid"])
         props = [col["prop"] for col in columns]
-        self.assertEqual(props, ["enable", "address", "port", "sharedadmin", "domain",
-                                 "upstream", "sources", "denysources"])
-        shared = columns[props.index("sharedadmin")]
-        self.assertEqual(shared["cellTemplateName"], "checkIcon")
-        self.assertIn("all IPv4", shared["name"])
-        self.assertIn("Allow", columns[-2]["name"])
-        self.assertIn("Deny", columns[-1]["name"])
-        # 1600 像素视口为导航和边距预留 400 像素，表头宽度含排序图标和内边距。
-        minimum = dict(enable=80, address=128, port=80, sharedadmin=216, domain=128,
-                       upstream=192, sources=144, denysources=144)
+        self.assertEqual(props, ["enable", "domain", "port", "protocol", "upstream", "sharedadmin", "sources"])
+        self.assertIn("all IPv4", config["hints"][0]["text"])
+        # 按视口为导航和边距预留 400 像素，检查默认可见列的宽度预算。
+        minimum = dict(enable=78, domain=140, port=160, protocol=86, upstream=190, sharedadmin=104, sources=104)
         total = sum(col["flexGrow"] for col in columns)
-        for col in columns:
-            width = (1600 - 400) * col["flexGrow"] / total
-            self.assertGreaterEqual(width, minimum[col["prop"]], col["prop"])
+        for viewport in (1280, 1366, 1600):
+            for col in columns:
+                width = (viewport - 400) * col["flexGrow"] / total
+                self.assertGreaterEqual(width, minimum[col["prop"]], col["prop"])
+
+        env = Environment(undefined=StrictUndefined)
+        env.filters.update(translate=str, split=str.split)
+        templates = {c["prop"]: env.from_string(c["cellTemplateConfig"]) for c in config["columns"]
+                     if c.get("cellTemplateName") == "template"}
+
+        def cell(prop, **values):
+            row = site(**values)
+            html = templates[prop].render(row).replace("<br>", " ")
+            return " ".join(re.sub(r"<[^>]+>", "", html).split())
+
+        self.assertEqual(cell("port", address="2001:db8::1"), "[2001:db8::1]:8080")
+        self.assertEqual(cell("publicport"), "8080")
+        self.assertEqual(cell("redirectport"), "—")
+        self.assertEqual(cell("sources"), "Allow all")
+        self.assertEqual(cell("sources", denysources="192.0.2.1/32"), "Deny only 1")
+        self.assertEqual(cell("sources", sources="192.0.2.0/24,2001:db8::/32",
+                              denysources="192.0.2.1/32"), "Allow 2 Deny 1")
+        self.assertIn("503", cell("upstream", dnsfailed=True))
+        self.assertNotIn("503", cell("upstream", dnsfailed=False))
+        for main, redirect, expected in [(False, False, "No match"), (False, True, "Redirect 80"),
+                                         (True, False, "Main port 443"), (True, True, "Both ports")]:
+            self.assertEqual(cell("sharedadmin", sharedadmin=True, sharemain=main, shareredirect=redirect,
+                                  port=443, redirectport=80), expected)
+        toggles = [a for a in config["actions"] if a["execute"].get("request", {}).get("method") == "setEnabled"]
+        self.assertEqual([a["execute"]["request"]["params"]["enable"] for a in toggles], [True, False])
+        self.assertTrue(all("confirmationDialogConfig" in a for a in toggles))
 
     def test_translation_coverage(self):
         po = Path("src/zh_CN.po").read_text(encoding="utf-8")
         translations = dict(re.findall(r'^msgid "(.+)"\nmsgstr "(.+)"$', po, re.M))
         for path in WORKBENCH.rglob("*.yaml"):
-            for message in re.findall(r'_\("([^"]+)"\)', path.read_text(encoding="utf-8")):
+            content = path.read_text(encoding="utf-8")
+            messages = re.findall(r'_\("([^"]+)"\)', content) + re.findall(r"'([^']+)' \| translate", content)
+            for message in messages:
                 self.assertIn(message, translations, path)
                 self.assertRegex(translations[message], r"[\u4e00-\u9fff]")
 

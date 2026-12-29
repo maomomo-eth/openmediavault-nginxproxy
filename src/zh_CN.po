@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 msgid ""
 msgstr ""
-"Project-Id-Version: openmediavault-nginxproxy 8.1.1\n"
-"PO-Revision-Date: 2026-12-29 00:00+0000\n"
+"Project-Id-Version: openmediavault-nginxproxy 8.1.2\n"
+"PO-Revision-Date: 2026-12-30 00:00+0000\n"
 "Last-Translator: openmediavault-nginxproxy contributors\n"
 "Language-Team: zh_CN\n"
 "Language: zh_CN\n"
@@ -19,32 +19,95 @@ msgstr "创建代理站点"
 msgid "Edit proxy site"
 msgstr "编辑代理站点"
 
+msgid "Copy proxy site"
+msgstr "复制代理站点"
+
+msgid "Configured values are shown. Apply changes in OMV to activate them. Shared management ports listen on all IPv4 addresses. Deny rules take priority."
+msgstr "列表显示已保存的配置，应用更改后生效。共享的管理端口监听所有 IPv4 地址。拒绝来源规则优先。"
+
 msgid "On"
 msgstr "启用"
-
-msgid "Local IP"
-msgstr "本机 IP"
-
-msgid "Port"
-msgstr "端口"
-
-msgid "Share OMV ports (all IPv4)"
-msgstr "共享管理端口（所有 IPv4）"
 
 msgid "Domain"
 msgstr "域名"
 
+msgid "Listener"
+msgstr "监听地址"
+
+msgid "Protocol"
+msgstr "协议"
+
 msgid "Upstream"
 msgstr "上游地址"
 
-msgid "Allow CIDRs"
-msgstr "允许来源网段"
+msgid "DNS 503 (last deployment)"
+msgstr "上次部署 DNS 503"
 
-msgid "Deny CIDRs"
-msgstr "拒绝来源网段"
+msgid "Sharing"
+msgstr "允许共享"
+
+msgid "Both ports"
+msgstr "两个端口"
+
+msgid "Main port"
+msgstr "主端口"
+
+msgid "Redirect"
+msgstr "跳转"
+
+msgid "No match"
+msgstr "未匹配"
+
+msgid "Sources"
+msgstr "来源策略"
+
+msgid "Allow"
+msgstr "允许"
+
+msgid "Allow all"
+msgstr "全部允许"
+
+msgid "Deny"
+msgstr "拒绝"
+
+msgid "Deny only"
+msgstr "仅拒绝"
+
+msgid "HTTP redirect port"
+msgstr "HTTP 跳转端口"
+
+msgid "Public port"
+msgstr "对外端口"
+
+msgid "Copy to a new disabled site"
+msgstr "复制为新站点（默认停用）"
+
+msgid "Enable site"
+msgstr "启用站点"
+
+msgid "Enable this site? Check the source rules and shared ports before applying changes."
+msgstr "确认启用所选站点？请在应用更改前核对来源规则和共享端口。"
+
+msgid "Disable site"
+msgstr "停用站点"
+
+msgid "Disable this site and its redirect after applying changes?"
+msgstr "确认停用所选站点及其跳转入口？应用更改后生效。"
+
+msgid "Apply changes in OMV after saving. Leaving both source lists empty allows all clients."
+msgstr "保存后请在 OMV 顶部应用更改。允许和拒绝来源均留空时，所有客户端都可访问。"
+
+msgid "Site and listener"
+msgstr "站点与监听"
 
 msgid "Proxy enabled"
 msgstr "启用代理"
+
+msgid "Site domain"
+msgstr "站点域名"
+
+msgid "Enter an exact domain such as example.org. For multiple ports on the same domain, create one site per port and set its own source rules."
+msgstr "请填写完整域名，如 example.org。同一域名使用多个入口时，每个端口单独创建一条站点记录，分别设置来源规则。"
 
 msgid "Listen IP address"
 msgstr "监听 IP 地址"
@@ -58,29 +121,23 @@ msgstr "监听端口"
 msgid "Choose a dedicated port unless you explicitly share an OMV management port."
 msgstr "默认使用独立端口。如需使用 OMV 管理端口，请明确启用共享。"
 
-msgid "Share OMV management ports"
-msgstr "共享 OMV 管理端口"
+msgid "Client-facing port for redirects and X-Forwarded-Port. Use 0 for the listen port, or 443 for a 443 to 18443 mapping."
+msgstr "用于跳转和 X-Forwarded-Port。填 0 沿用监听端口。外部 443 映射到本机 18443 时填 443。"
+
+msgid "Allow sharing OMV management ports"
+msgstr "允许共享 OMV 管理端口"
 
 msgid "Warning! A matching HTTP or HTTPS port, including the redirect port, listens on all IPv4 addresses. OMV remains the default site. Use a different domain and check firewall rules."
 msgstr "警告！主端口或跳转端口与 OMV 管理端口的端口号和协议相同时，该端口将在所有 IPv4 地址上监听。OMV 仍为默认站点。请使用不同的域名并检查防火墙规则。"
 
-msgid "Public port"
-msgstr "公网端口"
-
-msgid "Port seen by clients for HTTPS redirects and X-Forwarded-Port. Set to 0 to use the listen port."
-msgstr "填写客户端访问的端口，用于 HTTPS 跳转目标和 X-Forwarded-Port 请求头。填 0 自动使用监听端口。"
-
-msgid "Site domain"
-msgstr "站点域名"
-
-msgid "Enter an exact domain such as example.org. For multiple ports on the same domain, create one site per port and set its own source rules."
-msgstr "请填写完整域名，如 example.org。同一域名使用多个入口时，每个端口单独创建一条站点记录，分别设置来源规则。"
+msgid "Upstream service"
+msgstr "上游服务"
 
 msgid "Upstream origin"
 msgstr "上游地址"
 
-msgid "Enter an origin without a path, e.g. https://example.org:8443. HTTPS requires a trusted certificate."
-msgstr "填写不含路径的上游地址，如 https://example.org:8443。HTTPS 需要可信证书。"
+msgid "Use an origin without a path, e.g. https://example.org:8443. HTTPS requires a trusted certificate. After a DNS failure (503), fix DNS and reapply."
+msgstr "不含路径，如 https://example.org:8443。HTTPS 需要可信证书。若上游解析失败导致 503，修复 DNS 后请重新应用。"
 
 msgid "Upstream TLS name (SNI)"
 msgstr "上游 TLS 域名（SNI）"
@@ -88,20 +145,83 @@ msgstr "上游 TLS 域名（SNI）"
 msgid "DNS name for SNI and certificate verification. Required for HTTPS to an IP address. Defaults to the upstream domain for HTTPS. Leave empty for HTTP."
 msgstr "此域名用于 SNI 和证书校验。HTTPS 上游为 IP 地址时必填，为域名时默认使用上游域名。HTTP 上游请留空。"
 
-msgid "HTTPS certificate"
-msgstr "HTTPS 证书"
+msgid "Clear the TLS name for an HTTP upstream."
+msgstr "HTTP 上游请清空上游 TLS 域名。"
 
-msgid "HTTP only"
-msgstr "仅 HTTP"
+msgid "HTTPS and redirects"
+msgstr "HTTPS 与跳转"
+
+msgid "Inbound HTTPS certificate"
+msgstr "入站 HTTPS 证书"
+
+msgid "Leave empty for HTTP. Selecting a certificate enables HTTPS."
+msgstr "不选证书时使用 HTTP，选择证书后启用 HTTPS。"
+
+msgid "Select an inbound certificate or turn off HTTPS redirects."
+msgstr "请选择入站 HTTPS 证书，或关闭 HTTPS 跳转。"
+
+msgid "Select an inbound certificate or set HSTS to 0."
+msgstr "请选择入站 HTTPS 证书，或将 HSTS 设为 0。"
+
+msgid "To switch to HTTP only, turn off redirects and set HSTS to 0."
+msgstr "切回仅 HTTP 时，请关闭 HTTPS 跳转并将 HSTS 设为 0。"
 
 msgid "Redirect HTTP to HTTPS"
-msgstr "将 HTTP 重定向到 HTTPS"
+msgstr "将 HTTP 跳转到 HTTPS"
 
-msgid "HTTP redirect port"
-msgstr "HTTP 重定向端口"
+msgid "Use a different port from the site listen port."
+msgstr "请使用与站点监听端口不同的端口。"
+
+msgid "The HTTP redirect port must differ from the listen port."
+msgstr "HTTP 跳转端口不能与监听端口相同。"
+
+msgid "Use 301 for HTTPS redirects"
+msgstr "HTTPS 跳转使用 301"
+
+msgid "Defaults to 308 to preserve the request method."
+msgstr "默认使用 308 保留原请求方法。"
+
+msgid "HSTS max-age (seconds)"
+msgstr "HSTS 有效期（秒）"
+
+msgid "HTTPS only, across all ports for this hostname. 0 preserves upstream headers and does not clear cached HSTS."
+msgstr "仅适用于 HTTPS，对该域名的所有端口生效。填 0 保留上游响应头，浏览器已缓存的策略不会立即失效。"
+
+msgid "Source access control"
+msgstr "来源访问控制"
+
+msgid "Up to 64 IPv4 or IPv6 CIDRs per list. Separate entries with commas or new lines. Use network addresses with host bits set to zero."
+msgstr "每栏最多 64 个 IPv4 或 IPv6 网段（CIDR），用英文逗号或换行分隔。网段请填写网络地址，主机位须为零。"
+
+msgid "Allowed source networks"
+msgstr "允许来源网段"
+
+msgid "Network: 192.0.2.0/24. Single host: 192.0.2.10/32. Leave empty to allow everyone except denied sources."
+msgstr "网段示例 192.0.2.0/24，单台主机示例 192.0.2.10/32。留空允许所有未被拒绝的客户端。"
+
+msgid "Denied source networks"
+msgstr "拒绝来源网段"
+
+msgid "Deny rules take priority for both proxy requests and redirects."
+msgstr "拒绝规则优先，同时适用于代理请求和跳转。"
+
+msgid "Advanced proxy settings"
+msgstr "高级设置"
+
+msgid "Show advanced settings"
+msgstr "展开高级设置"
+
+msgid "WebSocket, buffering, upload limits, timeouts, logging and unknown hosts. Collapsing preserves the values."
+msgstr "包含 WebSocket、缓冲、上传限制、超时、日志和未知域名处理。收起后保留设置。"
 
 msgid "Enable WebSocket"
 msgstr "启用 WebSocket"
+
+msgid "Omit Connection on ordinary requests"
+msgstr "普通请求省略 Connection 头"
+
+msgid "With WebSocket enabled, omit the upstream Connection header when Upgrade is empty."
+msgstr "启用 WebSocket 时，若 Upgrade 为空则不向上游发送 Connection 头。"
 
 msgid "Buffer upstream responses"
 msgstr "缓冲上游响应"
@@ -124,35 +244,8 @@ msgstr "填 0 表示不限制上传大小。"
 msgid "Idle timeout (seconds)"
 msgstr "空闲超时（秒）"
 
-msgid "Allowed source networks"
-msgstr "允许的来源网段"
-
-msgid "Separate CIDRs with commas or new lines. An empty list allows all clients except denied sources."
-msgstr "使用英文逗号或换行分隔 CIDR。留空允许所有未被拒绝的客户端。"
-
-msgid "Denied source networks"
-msgstr "拒绝的来源网段"
-
-msgid "Separate CIDRs with commas or new lines. Denied networks take priority over allowed networks for both proxy requests and redirects."
-msgstr "使用英文逗号或换行分隔 CIDR。拒绝规则优先于允许规则，同时适用于代理请求和跳转。"
-
-msgid "Use 301 for HTTPS redirects"
-msgstr "HTTPS 跳转使用 301"
-
-msgid "Defaults to 308 to preserve the request method."
-msgstr "默认使用 308 保留原请求方法。"
-
-msgid "HSTS max-age (seconds)"
-msgstr "HSTS 有效期（秒）"
-
-msgid "HTTPS only. 0 leaves headers unchanged. A positive value enforces HTTPS for this hostname across ports."
-msgstr "仅适用于 HTTPS。0 保持原响应头，正数会让浏览器对该主机名的所有端口强制使用 HTTPS。"
-
-msgid "Disable access logging"
-msgstr "关闭访问日志"
-
-msgid "Applies to this site and its redirect. Error logging is unaffected."
-msgstr "适用于本站点及其跳转入口。错误日志保持不变。"
+msgid "Applies to upstream reads and writes, and by default to client uploads."
+msgstr "适用于代理读写，默认也用于客户端上传。"
 
 msgid "Upstream connection timeout (seconds)"
 msgstr "上游连接超时（秒）"
@@ -169,11 +262,11 @@ msgstr "继承客户端请求体超时"
 msgid "Use the Nginx setting instead of the site idle timeout for uploads."
 msgstr "上传时使用 Nginx 设置，默认使用站点空闲超时。"
 
-msgid "Omit Connection on ordinary requests"
-msgstr "普通请求省略 Connection 头"
+msgid "Disable access logging"
+msgstr "关闭访问日志"
 
-msgid "With WebSocket enabled, omit the upstream Connection header when Upgrade is empty."
-msgstr "启用 WebSocket 时，若 Upgrade 为空则不向上游发送 Connection 头。"
+msgid "Applies to this site and its redirect. Error logging is unaffected."
+msgstr "适用于本站点及其跳转入口。错误日志保持不变。"
 
 msgid "Close unknown hosts without a response (444)"
 msgstr "未知域名直接断开连接（444）"

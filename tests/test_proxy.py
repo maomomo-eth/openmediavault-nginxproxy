@@ -66,6 +66,8 @@ class PolicyTests(unittest.TestCase):
         def load(file):
             return yaml.safe_load(Path(file).read_text(encoding="utf-8-sig"))
         fields = load("src/workbench/component.d/nginxproxy-form.yaml")["data"]["config"]["fields"]
+        fields = [field for field in fields if field["type"] not in ("divider", "hint")
+                  and field.get("submitValue", True)]
         properties = load("src/conf.service.nginxproxy.site.json")["properties"]
         self.assertEqual(set(properties), set(SITE))
         self.assertEqual({field.get("name", "uuid") for field in fields}, set(SITE))

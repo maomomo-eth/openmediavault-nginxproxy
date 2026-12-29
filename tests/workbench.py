@@ -38,6 +38,10 @@ def load(name):
     return json.loads((directory / f"{name}.json").read_text(encoding="utf-8-sig"))
 
 
-assert len(load("route")) == 3
+routes = {route["url"]: route for route in load("route")}
+assert len(routes) == 4
+assert routes["/services/nginxproxy/copy/:sourceuuid"]["editing"]
+assert load("zh_CN")["Allow all"] == "全部允许"
+assert load("zh_CN")["Inbound HTTPS certificate"] == "入站 HTTPS 证书"
 assert load("zh_CN")[load("navigation")[0]["text"]] == "Nginx 反向代理"
 print("OMV Workbench OK")

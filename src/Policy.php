@@ -34,40 +34,43 @@ final class Policy
         }
     }
 
-    private static function host(string $host): string
+    private static function host(string $host, string $field = 'Site domain / 站点域名须为完整域名，如 example.org'): string
     {
         self::check(strlen($host) <= 253 && str_contains($host, '.')
             && filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) !== false
-            && preg_match('/\.[a-zA-Z][a-zA-Z0-9-]*\z/', $host) === 1, 'domain');
+            && preg_match('/\.[a-zA-Z][a-zA-Z0-9-]*\z/', $host) === 1, $field);
         return strtolower($host);
     }
 
-    private static function ip(string $address): string
+    private static function ip(string $address, string $field = 'IP'): string
     {
-        self::check(filter_var($address, FILTER_VALIDATE_IP) !== false, 'IP');
+        self::check(filter_var($address, FILTER_VALIDATE_IP) !== false, $field);
         $ip = inet_ntop(inet_pton($address));
-        self::check(!str_starts_with($ip, '::ffff:'), 'IPv4-mapped IPv6');
+        self::check(!str_starts_with($ip, '::ffff:'), "$field: IPv4-mapped IPv6");
         return $ip;
     }
 
-    private static function networks(string $text): string
+    private static function networks(string $text, string $field): string
     {
         if ($text === '') {
             return '';
         }
-        self::check(strlen($text) <= 4096, 'sources');
+        self::check(strlen($text) <= 4096, "$field 最多 4096 字节");
         $items = preg_split('/[,\r\n]+/', trim($text, " \t\r\n,"));
-        self::check(count($items) <= 64, 'sources');
+        self::check(count($items) <= 64, "$field 最多 64 项");
         $result = [];
-        foreach ($items as $item) {
-            self::check(preg_match('~\A([a-fA-F0-9.:]+)/(0|[1-9][0-9]{0,2})\z~', trim($item, " \t"), $m) === 1, 'CIDR');
-            $ip = self::ip($m[1]);
+        foreach ($items as $index => $item) {
+            $where = $field . '第 ' . ($index + 1) . ' 项';
+            self::check(preg_match('~\A([a-fA-F0-9.:]+)/(0|[1-9][0-9]{0,2})\z~', trim($item, " \t"), $m) === 1,
+                "$where 请填写 CIDR，如 192.0.2.0/24");
+            $ip = self::ip($m[1], "$where IP 地址无效");
             $bytes = inet_pton($ip);
             $prefix = (int)$m[2];
-            self::check($prefix <= strlen($bytes) * 8, 'CIDR');
+            self::check($prefix <= strlen($bytes) * 8, "$where CIDR 前缀长度超出范围");
             for ($i = 0; $i < strlen($bytes); $i++) {
                 $bits = max(0, min(8, $prefix - 8 * $i));
-                self::check((ord($bytes[$i]) & (255 >> $bits)) === 0, 'CIDR host bits');
+                self::check((ord($bytes[$i]) & (255 >> $bits)) === 0,
+                    "$where 主机位须为零，请使用网络地址，单台主机用 /32 或 /128");
             }
             $result[] = "$ip/$prefix";
         }
@@ -79,14 +82,14 @@ final class Policy
     {
         self::check(strlen($url) <= 300 && preg_match(
             '~\A(https?)://(\[[a-fA-F0-9:]+\]|[a-zA-Z0-9.-]+)(?::([1-9][0-9]{0,4}))?\z~', $url, $m
-        ) === 1, 'upstream');
+        ) === 1, 'Upstream origin / 上游地址须以 http:// 或 https:// 开头，不含路径、参数或用户信息');
         $host = trim($m[2], '[]');
         $tls = $m[1] === 'https';
         if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
             $host = self::ip($host);
             self::check(!in_array($host, ['0.0.0.0', '::'], true), 'upstream IP');
         } else {
-            $host = self::host($host);
+            $host = self::host($host, 'Upstream host / 请在上游地址中填写完整域名或 IP 地址');
         }
         $port = isset($m[3]) ? (int)$m[3] : ($tls ? 443 : 80);
         self::check($port <= 65535, 'upstream port');
@@ -96,10 +99,12 @@ final class Policy
     public static function origin(string $url, string $sni = ''): array
     {
         $origin = self::endpoint($url);
-        self::check($origin['tls'] || $sni === '', 'upstreamsni');
+        self::check($origin['tls'] || $sni === '', 'SNI / HTTP 上游请清空上游 TLS 域名');
         if ($origin['tls']) {
             // 只有域名可作为 HTTPS 验证名，IP 上游必须明确提供。
-            $sni = self::host($sni !== '' ? $sni : $origin['host']);
+            self::check($sni !== '' || !filter_var($origin['host'], FILTER_VALIDATE_IP),
+                'SNI required / HTTPS 上游使用 IP 地址时，请填写证书对应的上游 TLS 域名（SNI）');
+            $sni = self::host($sni !== '' ? $sni : $origin['host'], 'SNI / 上游 TLS 域名须为完整域名');
         }
         return $origin + ['sni' => $sni];
     }
@@ -125,16 +130,18 @@ final class Policy
         }
         self::check(preg_match(self::UUID, $data['uuid']) === 1, 'uuid');
         $data['domain'] = self::host($data['domain']);
-        $data['address'] = self::ip($data['address']);
-        self::check(!in_array($data['address'], ['0.0.0.0', '::'], true), 'listen address');
-        $data['sources'] = self::networks($data['sources']);
-        $data['denysources'] = self::networks($data['denysources']);
+        $data['address'] = self::ip($data['address'], 'Listen IP / 请填写监听 IP 地址');
+        self::check(!in_array($data['address'], ['0.0.0.0', '::'], true), 'Listen IP / 监听 IP 不能使用通配地址');
+        $data['sources'] = self::networks($data['sources'], 'Allow / 允许来源网段');
+        $data['denysources'] = self::networks($data['denysources'], 'Deny / 拒绝来源网段');
         $data['upstreamsni'] = strtolower($data['upstreamsni']);
         self::origin($data['upstream'], $data['upstreamsni']);
         $ref = $data['sslcertificateref'];
         self::check($ref === '' || preg_match(self::UUID, $ref) === 1, 'sslcertificateref');
-        self::check(!$data['hsts'] || $ref !== '', 'HSTS requires HTTPS');
-        self::check(!$data['redirect'] || ($ref !== '' && $data['redirectport'] !== $data['port']), 'redirect');
+        self::check(!$data['hsts'] || $ref !== '', 'HSTS requires HTTPS / 请选择入站 HTTPS 证书或将 HSTS 设为 0');
+        self::check(!$data['redirect'] || $ref !== '', 'Redirect requires HTTPS / 请选择入站 HTTPS 证书或关闭 HTTPS 跳转');
+        self::check(!$data['redirect'] || $data['redirectport'] !== $data['port'],
+            'Redirect port / HTTP 跳转端口不能与监听端口相同');
         return $data;
     }
 
@@ -168,7 +175,7 @@ final class Policy
             }
         }
         foreach ($names as $name) {
-            self::check(strtolower(rtrim($name, '.')) !== strtolower($domain), 'OMV server name');
+            self::check(strtolower(rtrim($name, '.')) !== strtolower($domain), 'OMV server name / 共享端口时请使用与 OMV 不同的域名');
         }
     }
 
@@ -221,8 +228,10 @@ final class Policy
                 continue;
             }
             foreach (array_intersect_key(self::sitePorts($row), $ports) as $port => $tls) {
-                self::check($ports[$port] === $tls && $row['address'] === $site['address']
-                    && strtolower($row['domain']) !== $site['domain'], 'listen / domain');
+                self::check($ports[$port] === $tls && $row['address'] === $site['address'],
+                    "Listener conflict / 端口 $port 已使用其他监听地址或协议");
+                self::check(strtolower($row['domain']) !== $site['domain'],
+                    "Duplicate site / 该域名在端口 $port 上已有站点或跳转入口");
             }
         }
     }
@@ -243,8 +252,9 @@ final class Policy
                 $address = $s['address'];
                 $shared = isset($management[$port]);
                 if ($shared) {
-                    self::check($s['sharedadmin'] && $management[$port] === $tls
-                        && !str_contains($address, ':'), 'OMV shared IPv4 / protocol');
+                    self::check($s['sharedadmin'], "OMV port / 端口 $port 已用于 OMV 管理，请换用独立端口或明确允许共享");
+                    self::check($management[$port] === $tls && !str_contains($address, ':'),
+                        "OMV shared IPv4 / 共享端口 $port 需要本机 IPv4 地址且协议须与 OMV 一致");
                     self::checkAdminName($s['domain'], $admin);
                 }
                 $listeners[$port] ??= compact('port', 'address', 'tls', 'shared') + [

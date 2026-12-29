@@ -6,10 +6,10 @@ api=$PWD/.work/api/usr
 tools=$PWD/.work/tools/usr
 dir=$(mktemp -d "$PWD/.work/check.XXXXXXXX")
 trap 'rm -r -- "$dir"' EXIT
-dpkg-deb --raw-extract dist/openmediavault-nginxproxy_8.1.1_all.deb "$dir"
+dpkg-deb --raw-extract dist/openmediavault-nginxproxy_8.1.2_all.deb "$dir"
 sed -n '/^<?php$/,/^PHP$/ { /^PHP$/!p; }' "$dir/DEBIAN/postrm" > "$dir/purge.php"
-# 仅将临时解包副本的导入互斥标记路径映射到隔离目录。
-sed -i "s|/var/lib/openmediavault-nginxproxy/import.pending|$dir/import.pending|g" \
+# 仅将临时解包副本的导入互斥标记与部署状态路径映射到隔离目录。
+sed -i "s|/var/lib/openmediavault-nginxproxy|$dir|g; s|/etc/nginx/conf.d/openmediavault-nginxproxy.conf|$dir/site.conf|g" \
     "$dir/usr/share/openmediavault/engined/rpc/nginxproxy.inc"
 for model in rpc.common conf.webadmin conf.system.certificate.ssl; do
     cp "$api/share/openmediavault/datamodels/$model.json" "$dir/usr/share/openmediavault/datamodels/"
