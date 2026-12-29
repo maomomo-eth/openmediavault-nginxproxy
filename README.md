@@ -1,6 +1,6 @@
 # openmediavault-nginxproxy
 
-这是面向 OMV 8、Debian 13 和 PHP 8.4 的 Nginx 反向代理插件。版本为 8.1.0。站点管理集成在 OMV Workbench，复用系统 Nginx 和已有的 OMV 证书。没有独立守护进程或遥测。已有反代可先用[命令行导入向导](docs/IMPORT.md)预览。
+这是面向 OMV 8、Debian 13 和 PHP 8.4 的 Nginx 反向代理插件。版本为 8.1.1。站点管理集成在 OMV Workbench，复用系统 Nginx 和已有的 OMV 证书。没有独立守护进程或遥测。已有反代可先用[命令行导入向导](docs/IMPORT.md)预览。
 
 ## 选择接入方式
 
@@ -20,8 +20,8 @@
 make test
 make lint
 make check
-dpkg-deb -I dist/openmediavault-nginxproxy_8.1.0_all.deb
-dpkg-deb -c dist/openmediavault-nginxproxy_8.1.0_all.deb
+dpkg-deb -I dist/openmediavault-nginxproxy_8.1.1_all.deb
+dpkg-deb -c dist/openmediavault-nginxproxy_8.1.1_all.deb
 ```
 
 可用 `PHP`、`NGINX_BIN` 和 `PYTHON` 指定工具。每次构建从空目录按 `scripts/build.py` 的清单组装。检查会解包并比对文件、权限、控制信息和许可。若另备上游测试副本，可执行 `make omv`，准备方式见[验证与许可记录](docs/AUDIT.md)。
@@ -34,7 +34,7 @@ dpkg-deb -c dist/openmediavault-nginxproxy_8.1.0_all.deb
 
 ```sh
 sudo nginx -t
-sudo apt install ./dist/openmediavault-nginxproxy_8.1.0_all.deb
+sudo apt install ./dist/openmediavault-nginxproxy_8.1.1_all.deb
 ```
 
 使用发布附件时，安装前运行 `(cd dist && sha256sum -c SHA256SUMS)`。升级前备份 OMV 模型、代理配置和插件状态目录，核对没有其他待应用变更。升级后确认旧站点和来源限制，再执行 `sudo omv-salt deploy run nginxproxy`，核对实际代理响应。旧版已生成的文件只会在部署时更新。回退请使用升级前快照。
@@ -44,7 +44,7 @@ sudo apt install ./dist/openmediavault-nginxproxy_8.1.0_all.deb
 1. 创建站点并填写本机实际持有的监听 IP、独立端口和完整域名。初始为停用。只接受精确域名，国际化域名请先转为 ASCII。
 2. 填写上游源地址，例如 `https://example.org:9443` 或 `http://192.0.2.20:9000`。不允许用户信息、路径、参数或自定义指令。HTTPS 上游强制使用系统 CA、SNI 和名称校验。以 IP 连接 HTTPS 上游时必须另填证书对应的域名。
 3. 选择 OMV 原生证书即开启入站 HTTPS，留空使用 HTTP。需要跳转时再指定不同的 HTTP 端口。跳转保留路径和参数。对外端口为 0 时使用站点监听端口。
-4. 视需要启用 WebSocket，设置上传上限和空闲超时。可分别控制请求和响应缓冲。上传上限为 1 至 65536 MiB，0 表示不设上限。客户端上传及代理读写空闲超时为 1 至 3600 秒。连接超时固定为 15 秒。
+4. 视需要启用 WebSocket，设置上传上限和空闲超时。可分别控制请求和响应缓冲。上传上限为 1 至 65536 MiB，0 表示不设上限。客户端上传及代理读写空闲超时为 1 至 3600 秒。上游连接超时默认为 15 秒。
 5. 填写来源网络，最多 64 个 IPv4 或 IPv6 CIDR，以英文逗号或换行分隔，网络地址主机位必须为零。先匹配拒绝来源，再匹配允许来源。**两者均留空时允许所有客户端**。先确认防火墙和来源策略，再勾选启用，保存并应用更改。
 6. 编辑可改变启用状态，删除需确认。操作后均需在 OMV 应用更改。用允许和拒绝的来源分别验收，检查管理界面和原站点。
 
@@ -54,6 +54,24 @@ sudo apt install ./dist/openmediavault-nginxproxy_8.1.0_all.deb
 | --- | --- | --- | --- |
 | example.org | 192.0.2.10:8080 | <http://192.0.2.20:9000> | 192.0.2.0/24 |
 | example.org | [2001:db8::10]:8082 | <https://example.org:9443> | 2001:db8::/32 |
+
+## 8.1.1 升级与兼容选项
+
+旧版在存在嵌套 `services` 节点的主机上可能重复写入站点。新版只读写 `/config/services/nginxproxysite`。升级前请备份配置、完成待处理的导入并核对原有站点。插件不会自动删除 WriteCache 或其他模块中的历史节点。若曾自定义或转移模板，请先核对差异并将所需行为录入界面，再在维护窗口切换到包内模板。
+
+已有站点默认保留原行为。新选项均在站点编辑页，保存后需应用更改。
+
+| 选项 | 默认值和作用 |
+| --- | --- |
+| HTTPS 跳转 | 默认 308。可选 301，部分客户端会把 POST 改为 GET |
+| HSTS | 0 保留原响应头。正数为 1 至 31536000 秒，需入站证书，替换上游同名头。浏览器会对同一主机名的所有端口执行 HTTPS 策略，关闭选项不会立即清除客户端缓存 |
+| 关闭访问日志 | 默认继承。勾选后关闭本站及其跳转入口的访问日志。只有同一端口所有站点均关闭时才关闭独立默认站点的访问日志 |
+| 连接及发送超时 | 上游连接默认 15 秒，向客户端发送响应默认继承。0 表示继承，正数为 1 至 3600 秒 |
+| 继承客户端请求体超时 | 勾选后上传等待时间由 Nginx 决定，代理读写仍使用站点空闲超时 |
+| 普通请求省略 Connection 头 | 启用 WebSocket 时可选。普通请求默认发送 close，升级请求保留 upgrade |
+| 未知域名断开连接 | 独立端口任一站点开启后，该端口默认站点从 421 改为 444。未知 TLS 域名仍拒绝握手。共享管理端口的默认站点不变 |
+
+启用 HSTS 前请核查该域名下的全部服务及上层 Nginx 响应头。站点级 `add_header` 可能影响上层同类指令的继承。检查实际响应后再延长有效期。
 
 ## 应用边界
 

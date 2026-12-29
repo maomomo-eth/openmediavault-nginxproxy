@@ -26,6 +26,8 @@ SITE = dict(uuid=str(uuid.uuid4()), enable=True, domain="example.org", port=8080
             address="192.0.2.1", upstream="http://192.0.2.2:9000", redirect=False,
             redirectport=8081, sslcertificateref="", websocket=True,
             upload=8, timeout=60, sharedadmin=False, publicport=0, upstreamsni="",
+            redirect301=False, hsts=0, noaccesslog=False, connecttimeout=15, sendtimeout=0,
+            inheritbody=False, omitconnection=False, dropunknown=False,
             denysources="", buffering=True, requestbuffering=True, sources="192.0.2.0/24,2001:db8::/32")
 
 
@@ -46,10 +48,19 @@ class PolicyTests(unittest.TestCase):
     def test_legacy_site_defaults(self):
         legacy = {k: v for k, v in SITE.items()
                   if k not in {"sharedadmin", "publicport", "upstreamsni", "denysources",
-                               "buffering", "requestbuffering"}}
+                               "buffering", "requestbuffering", "redirect301", "noaccesslog",
+                               "hsts", "connecttimeout", "sendtimeout", "inheritbody",
+                               "omitconnection", "dropunknown"}}
         restored = plan(legacy)["sites"][0]
         for field, value in SITE.items():
             self.assertEqual(restored[field], value, field)
+
+    def test_compatibility_bounds(self):
+        for key, value in (("hsts", 1), ("connecttimeout", -1), ("sendtimeout", 3601),
+                           ("noaccesslog", 1), ("dropunknown", "true"), ("omitconnection", 1),
+                           ("inheritbody", 0), ("redirect301", 301)):
+            plan(SITE | {key: value}, reject=True)
+        plan(SITE | dict(sslcertificateref=str(uuid.uuid4()), hsts=31536001), reject=True)
 
     def test_model_and_form(self):
         def load(file):
@@ -331,7 +342,10 @@ http {{
             sock.close()
         return address, *ports
 
-    def test_tls_requests(self):
+    def test_tls_compatibility(self):
+        self.test_tls_requests(custom=True)
+
+    def test_tls_requests(self, custom=False):
         address, good, bad, origin, redirect = self.ports(4)
         crt, key = self.certificate()
         ref = str(uuid.uuid4())
@@ -343,6 +357,9 @@ http {{
         }}"""
         site = SITE | dict(address=address, port=good, sources="", sslcertificateref=ref,
                            upstream=f"https://example.org:{origin}", redirect=True, redirectport=redirect)
+        if custom:
+            site.update(redirect301=True, noaccesslog=True, dropunknown=True, hsts=31536000,
+                        connecttimeout=0, sendtimeout=120, inheritbody=True, omitconnection=True)
         wrong = site | dict(port=bad, redirect=False, upstream=f"https://a.example.org:{origin}")
         data = deploy.render(plan(site, wrong), {address}, lambda _: [address]).decode("utf-8")
         data = data.replace(f"/etc/ssl/certs/openmediavault-{ref}.crt", str(crt))
@@ -358,9 +375,13 @@ http {{
             client = http.client.HTTPConnection(address, redirect, timeout=3)
             client.request("GET", "/path?q=1", headers={"Host": "example.org"})
             response = client.getresponse()
-            self.assertEqual(response.status, 308)
+            self.assertEqual(response.status, 301 if custom else 308)
             self.assertEqual(response.getheader("Location"), f"https://example.org:{good}/path?q=1")
             client.close()
+            if custom:
+                with socket.create_connection((address, redirect), timeout=3) as conn:
+                    conn.sendall(b"GET / HTTP/1.1\r\nHost: unknown.example.org\r\n\r\n")
+                    self.assertEqual(conn.recv(1), b"")
             context = ssl.create_default_context(cafile=str(crt))
             for port, status in [(good, 204), (bad, 502)]:
                 with socket.create_connection((address, port), timeout=3) as raw:
@@ -369,6 +390,8 @@ http {{
                         response = http.client.HTTPResponse(conn)
                         response.begin()
                         self.assertEqual(response.status, status)
+                        if custom:
+                            self.assertEqual(response.getheader("Strict-Transport-Security"), "max-age=31536000")
         finally:
             process.terminate()
             process.wait(timeout=5)

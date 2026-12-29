@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 msgid ""
 msgstr ""
-"Project-Id-Version: openmediavault-nginxproxy 8.1.0\n"
+"Project-Id-Version: openmediavault-nginxproxy 8.1.1\n"
 "PO-Revision-Date: 2026-12-29 00:00+0000\n"
 "Last-Translator: openmediavault-nginxproxy contributors\n"
 "Language-Team: zh_CN\n"
@@ -135,3 +135,48 @@ msgstr "拒绝的来源网段"
 
 msgid "Separate CIDRs with commas or new lines. Denied networks take priority over allowed networks for both proxy requests and redirects."
 msgstr "使用英文逗号或换行分隔 CIDR。拒绝规则优先于允许规则，同时适用于代理请求和跳转。"
+
+msgid "Use 301 for HTTPS redirects"
+msgstr "HTTPS 跳转使用 301"
+
+msgid "Defaults to 308 to preserve the request method."
+msgstr "默认使用 308 保留原请求方法。"
+
+msgid "HSTS max-age (seconds)"
+msgstr "HSTS 有效期（秒）"
+
+msgid "HTTPS only. 0 leaves headers unchanged. A positive value enforces HTTPS for this hostname across ports."
+msgstr "仅适用于 HTTPS。0 保持原响应头，正数会让浏览器对该主机名的所有端口强制使用 HTTPS。"
+
+msgid "Disable access logging"
+msgstr "关闭访问日志"
+
+msgid "Applies to this site and its redirect. Error logging is unaffected."
+msgstr "适用于本站点及其跳转入口。错误日志保持不变。"
+
+msgid "Upstream connection timeout (seconds)"
+msgstr "上游连接超时（秒）"
+
+msgid "0 inherits the Nginx setting."
+msgstr "0 继承 Nginx 设置。"
+
+msgid "Client response send timeout (seconds)"
+msgstr "向客户端发送响应的超时（秒）"
+
+msgid "Inherit client body timeout"
+msgstr "继承客户端请求体超时"
+
+msgid "Use the Nginx setting instead of the site idle timeout for uploads."
+msgstr "上传时使用 Nginx 设置，默认使用站点空闲超时。"
+
+msgid "Omit Connection on ordinary requests"
+msgstr "普通请求省略 Connection 头"
+
+msgid "With WebSocket enabled, omit the upstream Connection header when Upgrade is empty."
+msgstr "启用 WebSocket 时，若 Upgrade 为空则不向上游发送 Connection 头。"
+
+msgid "Close unknown hosts without a response (444)"
+msgstr "未知域名直接断开连接（444）"
+
+msgid "Affects the entire dedicated port if any site enables it. Unknown TLS names still fail the handshake. Shared OMV ports are unaffected."
+msgstr "任一站点开启即对整个独立端口生效。未知 TLS 域名仍拒绝握手，共享 OMV 端口不受影响。"

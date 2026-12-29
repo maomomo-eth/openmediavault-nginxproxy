@@ -4,7 +4,7 @@
   "title": "Nginx proxy site",
   "description": "SPDX-License-Identifier: GPL-3.0-only",
   "queryinfo": {
-    "xpath": ".//services/nginxproxysite",
+    "xpath": "/config/services/nginxproxysite",
     "iterable": true,
     "idproperty": "uuid"
   },
@@ -94,6 +94,44 @@
     "requestbuffering": {
       "type": "boolean",
       "default": true
+    },
+    "redirect301": {
+      "type": "boolean",
+      "default": false
+    },
+    "hsts": {
+      "type": "integer",
+      "default": 0,
+      "minimum": 0,
+      "maximum": 31536000
+    },
+    "noaccesslog": {
+      "type": "boolean",
+      "default": false
+    },
+    "connecttimeout": {
+      "type": "integer",
+      "default": 15,
+      "minimum": 0,
+      "maximum": 3600
+    },
+    "sendtimeout": {
+      "type": "integer",
+      "default": 0,
+      "minimum": 0,
+      "maximum": 3600
+    },
+    "inheritbody": {
+      "type": "boolean",
+      "default": false
+    },
+    "omitconnection": {
+      "type": "boolean",
+      "default": false
+    },
+    "dropunknown": {
+      "type": "boolean",
+      "default": false
     }
   }
 }

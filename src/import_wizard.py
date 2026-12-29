@@ -168,6 +168,10 @@ def preview(data, address, state):
         print(f"+ 站点 {i}  {tls} {site['port']} → {upstream}，跳转入口 {redirect}，"
               f"公开端口 {site['publicport'] or '自动'}，允许 {allow} 项，拒绝 {deny} 项，"
               f"上传 {size}，超时 {site['timeout']} 秒，WebSocket / 请求缓冲 / 响应缓冲 {options}。")
+        if site["redirect"]:
+            print("  跳转状态码", 301 if site["redirect301"] else 308)
+        print(f"  连接超时 {site['connecttimeout'] or '继承'}，发送超时 {site['sendtimeout'] or '继承'}，"
+              f"访问日志{'关闭' if site['noaccesslog'] else '继承'}。")
         if site["sharedadmin"]:
             print("  与管理端口重合的入口将监听所有 IPv4 地址，保留 OMV 默认站点。")
     for message in result["warnings"]:

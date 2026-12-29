@@ -35,7 +35,7 @@ Env::set('OMV_CONFIG_FILE', $xml);
 Env::set('OMV_DATAMODELS_DIR', "$root/datamodels");
 Env::set('OMV_ENGINED_DIRTY_MODULES_FILE', "$dir/dirty.json");
 $ref = implode('-', ['12345678', '1234', '4321', '8123', str_repeat('9', 12)]);
-file_put_contents($xml, "<config><services><other>keep</other></services>
+file_put_contents($xml, "<config><services><other>keep</other><writecache><services/></writecache></services>
     <system><network><dns><hostname>test</hostname><domainname>example.org</domainname></dns></network><certificates><sslcertificate><uuid>$ref</uuid></sslcertificate></certificates></system>
     <webadmin><port>80</port><enablessl>0</enablessl><sslport>443</sslport>
     <forcesslonly>0</forcesslonly><sslcertificateref/><timeout>5</timeout></webadmin></config>");
@@ -82,9 +82,12 @@ $db = Database::getInstance();
 $cert = $db->get('conf.system.certificate.ssl', $ref);
 assert($db->isReferenced($cert));
 assert($saved['uuid'] !== $sentinel);
+assert(!$db->getBackend()->exists('/config/services/writecache/services/nginxproxysite'));
 assert(!$saved['sharedadmin'] && $saved['upstreamsni'] === '' && $saved['denysources'] === '');
 assert($saved['publicport'] === 0 && $saved['buffering'] && $saved['requestbuffering']);
-$updates = ['publicport' => 443, 'upload' => 0, 'requestbuffering' => false,
+$updates = ['redirect301' => true, 'hsts' => 86400, 'noaccesslog' => true, 'sendtimeout' => 59,
+    'connecttimeout' => 0, 'inheritbody' => true, 'omitconnection' => true, 'dropunknown' => true,
+    'publicport' => 443, 'upload' => 0, 'requestbuffering' => false,
     'buffering' => false, 'upstream' => 'https://192.0.2.10', 'upstreamsni' => 'example.org',
     'denysources' => '192.0.2.16/32'];
 $edited = $rpc->set($updates + $saved, $admin);

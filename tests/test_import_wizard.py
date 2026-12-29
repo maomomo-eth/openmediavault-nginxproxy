@@ -455,7 +455,7 @@ http {{
         (self.root / "nginxproxy").mkdir()
         shutil.copy("src/Policy.php", self.root / "nginxproxy")
         xml = self.root / "test.xml"
-        xml.write_text("""<config><services><other>keep</other></services>
+        xml.write_text("""<config><services><other>keep</other><writecache><services/></writecache></services>
 <webadmin><port>80</port><enablessl>0</enablessl><sslport>443</sslport>
 <forcesslonly>0</forcesslonly><sslcertificateref/><timeout>5</timeout></webadmin></config>""",
                        encoding="utf-8")
@@ -487,6 +487,7 @@ require_once 'openmediavault/autoloader.inc';
             self.invoke("switch")
         dirty.write_bytes(b"[]")
         self.interrupt()
+        self.assertEqual(len(wizard.omv()["rows"]), 1)
         self.assertTrue(wizard.omv()["rows"][0]["enable"])
         wizard.run("recover")
         self.assertEqual([], wizard.omv()["rows"])

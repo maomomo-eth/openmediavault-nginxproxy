@@ -15,7 +15,10 @@ final class Policy
     ];
     private const DEFAULTS = [
         'sharedadmin' => false, 'publicport' => 0, 'upstreamsni' => '',
-        'denysources' => '', 'buffering' => true, 'requestbuffering' => true
+        'denysources' => '', 'buffering' => true, 'requestbuffering' => true,
+        'redirect301' => false, 'hsts' => 0, 'noaccesslog' => false,
+        'connecttimeout' => 15, 'sendtimeout' => 0, 'inheritbody' => false,
+        'omitconnection' => false, 'dropunknown' => false
     ];
 
     // 旧库缺少的字段按原行为补齐。旧客户端编辑时保留已有 ACL 等选项。
@@ -106,12 +109,14 @@ final class Policy
         $data = self::defaults($data, $saved);
         self::check(!array_diff(self::REQUIRED, array_keys($data))
             && !array_diff(array_keys($data), self::REQUIRED, array_keys(self::DEFAULTS)), 'fields');
-        foreach (['enable', 'redirect', 'websocket', 'sharedadmin', 'buffering', 'requestbuffering'] as $name) {
+        foreach (['enable', 'redirect', 'websocket', 'sharedadmin', 'buffering', 'requestbuffering',
+            'redirect301', 'noaccesslog', 'inheritbody', 'omitconnection', 'dropunknown'] as $name) {
             self::check(is_bool($data[$name]), $name);
         }
         foreach (['port' => 65535, 'redirectport' => 65535, 'publicport' => 65535,
-            'upload' => 65536, 'timeout' => 3600] as $name => $max) {
-            $min = in_array($name, ['upload', 'publicport'], true) ? 0 : 1;
+            'upload' => 65536, 'timeout' => 3600, 'hsts' => 31536000,
+            'connecttimeout' => 3600, 'sendtimeout' => 3600] as $name => $max) {
+            $min = in_array($name, ['upload', 'publicport', 'connecttimeout', 'sendtimeout', 'hsts'], true) ? 0 : 1;
             self::check(is_int($data[$name]) && $data[$name] >= $min && $data[$name] <= $max, $name);
         }
         foreach (['uuid', 'domain', 'upstream', 'address', 'sources', 'sslcertificateref',
@@ -128,6 +133,7 @@ final class Policy
         self::origin($data['upstream'], $data['upstreamsni']);
         $ref = $data['sslcertificateref'];
         self::check($ref === '' || preg_match(self::UUID, $ref) === 1, 'sslcertificateref');
+        self::check(!$data['hsts'] || $ref !== '', 'HSTS requires HTTPS');
         self::check(!$data['redirect'] || ($ref !== '' && $data['redirectport'] !== $data['port']), 'redirect');
         return $data;
     }
@@ -241,11 +247,16 @@ final class Policy
                         && !str_contains($address, ':'), 'OMV shared IPv4 / protocol');
                     self::checkAdminName($s['domain'], $admin);
                 }
-                $listeners[$port] ??= compact('port', 'address', 'tls', 'shared') + ['hosts' => []];
+                $listeners[$port] ??= compact('port', 'address', 'tls', 'shared') + [
+                    'hosts' => [], 'dropunknown' => false, 'noaccesslog' => true
+                ];
                 $entry = &$listeners[$port];
                 self::check($entry['address'] === $address && $entry['tls'] === $tls
                     && !isset($entry['hosts'][$s['domain']]), 'listen / domain');
                 $entry['hosts'][$s['domain']] = true;
+                // 独立端口只有一个默认站点。仅全部关闭访问日志时才关闭默认站点的日志。
+                $entry['noaccesslog'] = $entry['noaccesslog'] && $s['noaccesslog'];
+                $entry['dropunknown'] = $entry['dropunknown'] || $s['dropunknown'];
                 unset($entry);
             }
             $active[] = $s;

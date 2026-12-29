@@ -122,6 +122,24 @@ class TemplateTests(unittest.TestCase):
         self.assertIn("listen 192.0.2.1:8080;", conf)
         self.assertEqual(conf.count("default_server"), 1)
 
+    def test_compatibility_options(self):
+        a = site(noaccesslog=True, dropunknown=True, connecttimeout=0, sendtimeout=121,
+                 inheritbody=True, websocket=True, omitconnection=True)
+        conf = render(a)
+        self.assertNotIn("proxy_connect_timeout", conf)
+        self.assertNotIn("client_body_timeout", conf)
+        self.assertIn("send_timeout 121s;", conf)
+        self.assertIn("Connection $omv_np_optional_connection;", conf)
+        self.assertEqual(conf.count("access_log off;"), 2)
+        self.assertIn("return 444;", conf)
+        b = site(domain="two.example.org", connecttimeout=10)
+        for pair in ((a, b), (b, a)):
+            conf = render(*pair)
+            self.assertIn("proxy_connect_timeout 10s;", conf)
+            self.assertEqual(conf.count("access_log off;"), 1)
+            self.assertEqual(conf.count("return 444;"), 1)
+        self.assertNotIn("return 444;", render(a | dict(port=80, sharedadmin=True)))
+
     def test_public_port(self):
         for public, suffix, forwarded in ((0, ":8443", "$server_port"), (443, "", "443"),
                                           (9443, ":9443", "9443")):

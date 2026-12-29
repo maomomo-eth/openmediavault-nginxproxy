@@ -6,7 +6,7 @@ api=$PWD/.work/api/usr
 tools=$PWD/.work/tools/usr
 dir=$(mktemp -d "$PWD/.work/check.XXXXXXXX")
 trap 'rm -r -- "$dir"' EXIT
-dpkg-deb --raw-extract dist/openmediavault-nginxproxy_8.1.0_all.deb "$dir"
+dpkg-deb --raw-extract dist/openmediavault-nginxproxy_8.1.1_all.deb "$dir"
 sed -n '/^<?php$/,/^PHP$/ { /^PHP$/!p; }' "$dir/DEBIAN/postrm" > "$dir/purge.php"
 # 仅将临时解包副本的导入互斥标记路径映射到隔离目录。
 sed -i "s|/var/lib/openmediavault-nginxproxy/import.pending|$dir/import.pending|g" \

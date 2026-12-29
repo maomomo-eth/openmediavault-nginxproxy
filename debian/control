@@ -1,5 +1,5 @@
 Package: openmediavault-nginxproxy
-Version: 8.1.0
+Version: 8.1.1
 Architecture: all
 Section: net
 Priority: optional

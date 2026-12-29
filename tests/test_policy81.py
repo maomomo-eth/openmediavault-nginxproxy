@@ -295,7 +295,10 @@ namespace {
     } catch (InvalidArgumentException $e) {
         assert(str_contains($e->getMessage(), 'OMV server name'));
     }
-    $changes = ['sharedadmin' => true, 'requestbuffering' => false, 'publicport' => 80,
+    assert($legacy['connecttimeout'] === 15 && $legacy['sendtimeout'] === 0 && $legacy['hsts'] === 0);
+    $changes = ['redirect301' => true, 'hsts' => 0, 'noaccesslog' => true, 'dropunknown' => true,
+        'connecttimeout' => 0, 'sendtimeout' => 101, 'omitconnection' => true, 'inheritbody' => true,
+        'sharedadmin' => true, 'requestbuffering' => false, 'publicport' => 80,
         'buffering' => false, 'denysources' => '192.0.2.0/24', 'upstreamsni' => 'example.org'];
     $first['upstream'] = 'https://192.0.2.2:9000';
     $saved = $rpc->set($changes + $first, $role);

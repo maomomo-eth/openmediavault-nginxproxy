@@ -16,6 +16,10 @@
     if ($omv_np_allow_{{ index }} = 0) { return 403; }
 {% endif %}
 {% endmacro %}
+map $http_upgrade $omv_np_optional_connection {
+    default upgrade;
+    '' '';
+}
 map $http_upgrade $omv_np_connection {
     default upgrade;
     '' close;
@@ -24,10 +28,13 @@ map $http_upgrade $omv_np_connection {
 server {
     listen {{ address(item.address) }}:{{ item.port }} default_server{{ ' ssl' if item.tls else '' }};
     server_name _;
+{% if item.noaccesslog | default(false) %}
+    access_log off;
+{% endif %}
 {% if item.tls %}
     ssl_reject_handshake on;
 {% endif %}
-    return 421;
+    return {{ 444 if item.dropunknown | default(false) else 421 }};
 }
 {% endfor %}
 {% for site in sites %}
@@ -48,14 +55,20 @@ geo $remote_addr $omv_np_{{ action }}_{{ index }} {
 server {
     listen {{ endpoint(site, site.redirectport) }};
     server_name {{ site.domain }};
+{% if site.noaccesslog | default(false) %}
+    access_log off;
+{% endif %}
     if ($host != {{ site.domain }}) { return 421; }
 {{ guard(site, index) }}
-    return 308 https://{{ site.domain }}{{ ':' ~ targetport if targetport != 443 else '' }}$request_uri;
+    return {{ 301 if site.redirect301 | default(false) else 308 }} https://{{ site.domain }}{{ ':' ~ targetport if targetport != 443 else '' }}$request_uri;
 }
 {% endif %}
 server {
     listen {{ endpoint(site, site.port) }}{{ ' ssl' if site.sslcertificateref else '' }};
     server_name {{ site.domain }};
+{% if site.noaccesslog | default(false) %}
+    access_log off;
+{% endif %}
     if ($host != {{ site.domain }}) { return 421; }
 {% if site.sslcertificateref %}
     ssl_certificate /etc/ssl/certs/openmediavault-{{ site.sslcertificateref }}.crt;
@@ -63,7 +76,16 @@ server {
 {% endif %}
 {{ guard(site, index) }}
     client_max_body_size {{ site.upload ~ 'm' if site.upload else 0 }};
+{% if site.hsts | default(0) and site.sslcertificateref %}
+    proxy_hide_header Strict-Transport-Security;
+    add_header Strict-Transport-Security "max-age={{ site.hsts }}" always;
+{% endif %}
+{% if not site.inheritbody | default(false) %}
     client_body_timeout {{ site.timeout }}s;
+{% endif %}
+{% if site.sendtimeout | default(0) %}
+    send_timeout {{ site.sendtimeout }}s;
+{% endif %}
 {% if loop.first %}
     location @omv_np_verify {
         access_log "{{ probe }}{{ generation }}" combined if=0;
@@ -78,7 +100,9 @@ server {
         proxy_http_version 1.1;
         proxy_buffering {{ 'on' if site.buffering | default(true) else 'off' }};
         proxy_request_buffering {{ 'on' if site.requestbuffering | default(true) else 'off' }};
-        proxy_connect_timeout 15s;
+{% if site.connecttimeout | default(15) %}
+        proxy_connect_timeout {{ site.connecttimeout | default(15) }}s;
+{% endif %}
         proxy_read_timeout {{ site.timeout }}s;
         proxy_send_timeout {{ site.timeout }}s;
         proxy_set_header Host $host;
@@ -91,7 +115,7 @@ server {
         proxy_ignore_headers X-Accel-Redirect{{ '' if site.buffering | default(true) else ' X-Accel-Buffering' }};
 {% if site.websocket %}
         proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection $omv_np_connection;
+        proxy_set_header Connection {{ '$omv_np_optional_connection' if site.omitconnection | default(false) else '$omv_np_connection' }};
 {% else %}
         proxy_set_header Upgrade "";
         proxy_set_header Connection close;

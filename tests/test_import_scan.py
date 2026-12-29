@@ -94,7 +94,16 @@ class ImportTests(unittest.TestCase):
             enable=False, address=ADDRESS, port=8080, domain="example.org", upstream=ORIGIN,
             sslcertificateref="", redirect=False, redirectport=8081, websocket=False, upload=64,
             timeout=60, sources="", sharedadmin=False, publicport=0, upstreamsni="",
-            denysources="", buffering=True, requestbuffering=True))
+            denysources="", buffering=True, requestbuffering=True, redirect301=False,
+            hsts=0, noaccesslog=False, connecttimeout=0, sendtimeout=0, inheritbody=True,
+            omitconnection=False, dropunknown=False))
+
+    def test_access_log_and_timeouts(self):
+        site, = self.accepted(proxy("proxy_connect_timeout 1m; send_timeout 90s;", "access_log off;"))
+        self.assertEqual((site["connecttimeout"], site["sendtimeout"]), (60, 90))
+        self.assertTrue(site["noaccesslog"] and site["inheritbody"])
+        self.blocked(proxy("access_log off;"))
+        self.blocked(proxy(server="access_log /example;"))
 
     def test_per_port_access_and_aliases(self):
         a = proxy(server="deny 192.0.2.77; allow 192.0.2.0/24; allow 2001:db8::/32; deny all;")
@@ -160,7 +169,7 @@ class ImportTests(unittest.TestCase):
                       "proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;",
                       "proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection upgrade;",
                       "proxy_ignore_headers X-Accel-Expires;", "proxy_read_timeout 120s;",
-                      "proxy_read_timeout 10; proxy_send_timeout 20;", "proxy_connect_timeout 1m;",
+                      "proxy_read_timeout 10; proxy_send_timeout 20;", "proxy_connect_timeout 1ms;",
                       "client_max_body_size 512k;", "client_max_body_size 65g;", "proxy_read_timeout 2h;"):
             with self.subTest(extra=extra):
                 self.blocked(proxy(extra))
@@ -217,7 +226,9 @@ class ImportTests(unittest.TestCase):
         self.blocked(MAP + REDIRECT + tls.replace("location /", "deny 192.0.2.77; location /"))
         self.blocked(MAP + REDIRECT + tls + tls.replace("8443", "7443"))
         self.blocked(MAP + REDIRECT.replace("$host", "a.example.org") + tls)
-        self.blocked(MAP + REDIRECT.replace("308", "301") + tls)
+        self.blocked(MAP + REDIRECT.replace("308", "302") + tls)
+        custom, = self.accepted(MAP.replace("close", "''") + REDIRECT.replace("308", "301") + tls)
+        self.assertTrue(custom["redirect301"] and custom["omitconnection"])
         self.blocked(MAP + REDIRECT.replace("$host", "$host:444") + tls)
         self.blocked(REDIRECT + tls)
         self.blocked(MAP + tls.replace("proxy_ssl_verify on;", "proxy_ssl_verify off;"))

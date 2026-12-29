@@ -7,9 +7,9 @@ import subprocess
 import tempfile
 
 PACKAGE = "openmediavault-nginxproxy"
-VERSION = "8.1.0"
+VERSION = "8.1.1"
 # 每次发布更新此时间。Salt 的 roots 文件服务根据 mtime 判断是否复用状态文件。
-RELEASE_EPOCH = 1798552380
+RELEASE_EPOCH = 1798558800
 OMV = "usr/share/openmediavault"
 DOC = f"usr/share/doc/{PACKAGE}"
 FILES = {

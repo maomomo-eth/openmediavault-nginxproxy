@@ -174,7 +174,7 @@ def _acl(rules):
 
 _TIMEOUTS = ("proxy_read_timeout", "proxy_send_timeout", "client_body_timeout")
 _OPTIONS = {
-    *_TIMEOUTS, "client_max_body_size", "proxy_http_version", "proxy_connect_timeout",
+    *_TIMEOUTS, "send_timeout", "client_max_body_size", "proxy_http_version", "proxy_connect_timeout",
     "proxy_request_buffering", "proxy_buffering", "proxy_ssl_server_name", "proxy_ssl_name",
     "proxy_ssl_verify", "proxy_ssl_verify_depth", "proxy_ssl_trusted_certificate",
 }
@@ -189,6 +189,7 @@ class _Scan:
         self.redirects = []
         self.ports = {}
         self.maps = set()
+        self.omit_connection = set()
         self.used_maps = set()
         self.warnings = []
         self.blockers = []
@@ -244,6 +245,8 @@ class _Scan:
                 if not args[0].isascii() or key in headers:
                     self.block("请求头无效或重复。")
                 headers[key] = args[1]
+            elif server and name == "access_log" and args == ["off"] and "access_log" not in values:
+                values["access_log"] = "off"
             elif name == "proxy_ignore_headers" and args:
                 if name in values:
                     self.block("上游响应头处理指令重复。")
@@ -308,12 +311,12 @@ class _Scan:
         if not ip:
             self.warn("域名上游仅采用部署时解析的首个地址，须核对解析及回环。")
         timeouts = [_seconds(values[key]) for key in _TIMEOUTS if key in values]
-        if len(set(timeouts)) > 1 or _seconds(values.get("proxy_connect_timeout", "15s")) != 15:
-            self.block("原超时不一致或连接超时无法保留。")
-        if "proxy_connect_timeout" not in values:
-            self.warn("代理连接超时将固定为 15 秒。")
-        if timeouts and len(timeouts) < 3 and timeouts[0] != 60:
-            self.block("部分空闲超时未指定，客户端上传和代理读写将使用相同的超时。")
+        if len(set(timeouts)) > 1:
+            self.block("原上传与读写超时不一致。")
+        if timeouts and timeouts[0] != 60 and not all(k in values for k in _TIMEOUTS[:2]):
+            self.block("代理读写超时未完整指定。")
+        connect = _seconds(values["proxy_connect_timeout"]) if "proxy_connect_timeout" in values else 0
+        send = _seconds(values["send_timeout"]) if "send_timeout" in values else 0
         ignored = ["X-Accel-Redirect"]
         if values.get("proxy_buffering") == "off":
             ignored.append("X-Accel-Buffering")
@@ -329,6 +332,9 @@ class _Scan:
         public, websocket = self.headers(headers, domain, tls)
         return dict(upstream=url, upstreamsni=sni, publicport=public, websocket=websocket,
                     sources=sources, denysources=denysources, timeout=timeouts[0] if timeouts else 60,
+                    redirect301=False, hsts=0, dropunknown=False, noaccesslog="access_log" in values,
+                    connecttimeout=connect, sendtimeout=send, inheritbody="client_body_timeout" not in values,
+                    omitconnection=headers.get("connection") in self.omit_connection,
                     upload=_upload(values.get("client_max_body_size", "1m")),
                     buffering=values.get("proxy_buffering", "on") == "on",
                     requestbuffering=values.get("proxy_request_buffering", "on") == "on")
@@ -340,9 +346,9 @@ class _Scan:
             r"https://(\$host|\$server_name|[A-Za-z0-9.-]+)(?::([0-9]+))?\$request_uri", args[1])
         if not match or match[1].lower() not in ("$host", "$server_name", domain):
             raise _Skip("跳转目标或路径无法保留。")
-        if args[0] != "308":
+        if args[0] not in ("301", "308"):
             self.block("跳转状态码会变为 308。")
-        self.redirects.append((domain, port, shared, _port(match[2] or "443")))
+        self.redirects.append((domain, port, shared, _port(match[2] or "443"), args[0] == "301"))
 
     def server(self, nodes):
         names = []
@@ -421,7 +427,7 @@ class _Scan:
     def finish(self):
         if self.maps != self.used_maps:
             self.block("存在未被代理使用的连接升级映射。")
-        for domain, port, shared, target in self.redirects:
+        for domain, port, shared, target, use301 in self.redirects:
             matches = [site for site in self.sites if site["domain"] == domain and site["sslcertificateref"]
                        and (site["publicport"] or site["port"]) == target]
             if len(matches) != 1 or matches[0]["redirect"]:
@@ -430,7 +436,10 @@ class _Scan:
             site = matches[0]
             if site["sources"] or site["denysources"]:
                 self.block("跳转入口也将应用代理来源规则，须核查原访问范围。")
-            site.update(redirect=True, redirectport=port, sharedadmin=shared or site["sharedadmin"])
+            if site["noaccesslog"]:
+                self.block("跳转与代理入口的日志策略须人工核对。")
+            site.update(redirect=True, redirectport=port, redirect301=use301,
+                        sharedadmin=shared or site["sharedadmin"])
         reserved = set(self.ports) | {self.http, self.https}
         for site in self.sites:
             _, ip, port = _origin(site["upstream"])
@@ -451,8 +460,10 @@ class _Scan:
                   and args[1] in ("$connection_upgrade", "$omv_np_connection")
                   and args[1] not in self.maps and body is not None and len(body) == 2
                   and _Directive("default", ["upgrade"], None) in body
-                  and _Directive("", ["close"], None) in body):
+                  and any(_Directive("", [value], None) in body for value in ("close", ""))):
                 self.maps.add(args[1])
+                if _Directive("", [""], None) in body:
+                    self.omit_connection.add(args[1])
                 self.warn("文件内的连接升级映射将由插件替代，须确认其他文件未引用该映射。")
             else:
                 self.block("存在其他顶层指令或配置块。")

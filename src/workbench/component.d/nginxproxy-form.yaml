@@ -109,6 +109,49 @@ data:
         label: _("Denied source networks")
         value: ""
         hint: _("Separate CIDRs with commas or new lines. Denied networks take priority over allowed networks for both proxy requests and redirects.")
+      - type: checkbox
+        name: redirect301
+        label: _("Use 301 for HTTPS redirects")
+        value: false
+        hint: _("Defaults to 308 to preserve the request method.")
+      - type: numberInput
+        name: hsts
+        label: _("HSTS max-age (seconds)")
+        value: 0
+        hint: _("HTTPS only. 0 leaves headers unchanged. A positive value enforces HTTPS for this hostname across ports.")
+        validators: {required: true, min: 0, max: 31536000}
+      - type: checkbox
+        name: noaccesslog
+        label: _("Disable access logging")
+        value: false
+        hint: _("Applies to this site and its redirect. Error logging is unaffected.")
+      - type: numberInput
+        name: connecttimeout
+        label: _("Upstream connection timeout (seconds)")
+        value: 15
+        hint: _("0 inherits the Nginx setting.")
+        validators: {required: true, min: 0, max: 3600}
+      - type: numberInput
+        name: sendtimeout
+        label: _("Client response send timeout (seconds)")
+        value: 0
+        hint: _("0 inherits the Nginx setting.")
+        validators: {required: true, min: 0, max: 3600}
+      - type: checkbox
+        name: inheritbody
+        label: _("Inherit client body timeout")
+        value: false
+        hint: _("Use the Nginx setting instead of the site idle timeout for uploads.")
+      - type: checkbox
+        name: omitconnection
+        label: _("Omit Connection on ordinary requests")
+        value: false
+        hint: _("With WebSocket enabled, omit the upstream Connection header when Upgrade is empty.")
+      - type: checkbox
+        name: dropunknown
+        label: _("Close unknown hosts without a response (444)")
+        value: false
+        hint: _("Affects the entire dedicated port if any site enables it. Unknown TLS names still fail the handshake. Shared OMV ports are unaffected.")
     buttons:
       - template: submit
         execute: {type: url, url: /services/nginxproxy}
